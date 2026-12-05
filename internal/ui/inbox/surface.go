@@ -95,9 +95,10 @@ func (s *Surface) Loaded(gen uint64, log Log, err error) {
 	s.cursor = min(s.cursor, max(len(entries)-1, 0))
 }
 
-// BodyRead takes the text of the message being read.
-func (s *Surface) BodyRead(gen uint64, body string, err error) {
-	if !s.reading || gen != s.readGen {
+// BodyRead takes the text of the message being read. The id is checked too,
+// since a card opened again counts its reads from the start.
+func (s *Surface) BodyRead(messageID int64, gen uint64, body string, err error) {
+	if !s.reading || gen != s.readGen || messageID != s.readOf.ID {
 		return
 	}
 	s.bodyDone = true

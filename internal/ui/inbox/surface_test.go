@@ -126,7 +126,11 @@ func TestInboxReadsAMessageAndGoesBack(t *testing.T) {
 	if got := view(s, h); !strings.Contains(got, "Loading the message") {
 		t.Fatalf("before the body lands the card shows %q", got)
 	}
-	s.BodyRead(root.gen, "line one\n\x1b[31mred\x1b[0m and a long line "+strings.Repeat("word ", 40), nil)
+	s.BodyRead(39, root.gen, "a message read from a card opened before this one", nil)
+	if got := view(s, h); !strings.Contains(got, "Loading the message") {
+		t.Fatalf("another message's body landed on this read: %q", got)
+	}
+	s.BodyRead(40, root.gen, "line one\n\x1b[31mred\x1b[0m and a long line "+strings.Repeat("word ", 40), nil)
 	got := view(s, h)
 	if !strings.Contains(got, "worker → reviewer") || !strings.Contains(got, "line one") || !strings.Contains(got, "^[[31mred") {
 		t.Fatalf("the body reads as %q", got)

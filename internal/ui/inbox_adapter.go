@@ -37,7 +37,7 @@ func (m *Model) applyInboxLoad(request uiinbox.LoadRequest, log uiinbox.Log, err
 
 func (m *Model) applyInboxRead(request uiinbox.ReadRequest, body string, err error) {
 	if s, ok := surfaceOf[*uiinbox.Surface](m); ok {
-		s.BodyRead(request.Gen, body, err)
+		s.BodyRead(request.MessageID, request.Gen, body, err)
 	}
 }
 
