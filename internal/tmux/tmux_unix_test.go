@@ -256,6 +256,47 @@ func TestSessionOfProcessDistrustsATableThatDisagreesWithTheCaller(t *testing.T)
 	}
 }
 
+// Claude Code's daemon sits below the pane of the agent that started it
+// until that agent exits, and serves every session's background
+// conversations from there. A walk from one of them stops at the daemon.
+func TestSessionOfProcessStopsAtClaudesDaemon(t *testing.T) {
+	driver := requireTmux(t)
+	// A space in the path keeps the executable one argument.
+	dir := filepath.Join(t.TempDir(), "Claude Code")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// A shell named claude reads ./daemon as its script, so the process has
+	// the arguments the real daemon has: claude daemon run.
+	claude := filepath.Join(dir, "claude")
+	if err := os.Symlink("/bin/sh", claude); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "daemon"), []byte("echo $$ > daemon.pid\nsleep 60 &\nwait\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	id := "proc" + strings.ReplaceAll(time.Now().Format("150405.000000"), ".", "")
+	if err := driver.Create(id, dir, ShellQuote(claude)+" daemon run; sleep 60", nil, 80, 24); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	t.Cleanup(func() { driver.Kill(id) })
+
+	var daemon, child int
+	for deadline := time.Now().Add(5 * time.Second); child == 0 && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		out, _ := os.ReadFile(filepath.Join(dir, "daemon.pid"))
+		if daemon, _ = strconv.Atoi(strings.TrimSpace(string(out))); daemon != 0 {
+			out, _ := exec.Command("pgrep", "-P", strconv.Itoa(daemon), "sleep").Output()
+			child, _ = strconv.Atoi(strings.TrimSpace(string(out)))
+		}
+	}
+	if child == 0 {
+		t.Fatalf("no sleep under the daemon (pid %d)", daemon)
+	}
+	if got, seen, err := driver.SessionOfProcess(child, daemon); err != nil || !seen || got != "" {
+		t.Fatalf("SessionOfProcess(daemon child) = %q, %v, %v; want no session, seen", got, seen, err)
+	}
+}
+
 // tmux hands the launch to its default-shell with -c, and Debian's dash or
 // fish stays on above a command it was not told to exec. A default-shell that
 // always waits on its command stands in for them on every platform. The launch
@@ -316,6 +357,78 @@ func TestCreateDeliversShiftEnterToAnAgentThatAsksForExtendedKeys(t *testing.T) 
 	}
 	if got := strings.TrimSpace(waitForFile(t, driver, id, received)); got != "\x1b[13;2u" {
 		t.Fatalf("Shift+Enter reached the agent as %q, want CSI 13;2u", got)
+	}
+}
+
+// Focus mode replays a modified key by its tmux name, so each name it sends
+// has to reach an agent that asked for extended keys as the CSI u it came in as.
+func TestModifiedKeyNamesReachAnAgentThatAsksForExtendedKeys(t *testing.T) {
+	driver := requireTmux(t)
+	// Before 3.5, tmux has no csi-u extended-keys-format or pane_key_mode, and focus drops these keys.
+	requireTmuxAtLeast(t, 3, 5)
+	for name, want := range map[string]string{
+		"S-Enter":     "\x1b[13;2u",
+		"C-M-S-Enter": "\x1b[13;8u",
+		"S-Tab":       "\x1b[9;2u",
+		"C-BSpace":    "\x1b[127;5u",
+		"S-Escape":    "\x1b[27;2u",
+		"M-Space":     "\x1b[32;3u",
+	} {
+		id := "xname" + strings.ReplaceAll(time.Now().Format("150405.000000"), ".", "")
+		received := filepath.Join(t.TempDir(), "keys")
+		if err := driver.Create(id, "/tmp", `printf '\033[>4;2m'; exec head -n 1 > `+ShellQuote(received), nil, 80, 24); err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+		t.Cleanup(func() { driver.Kill(id) })
+		waitForForegroundCommand(t, id, "head")
+		if out, err := tmuxCmd("send-keys", "-t", "am_"+id, name, "Enter").CombinedOutput(); err != nil {
+			t.Fatalf("send-keys %s: %v: %s", name, err, out)
+		}
+		if got := strings.TrimSuffix(waitForFile(t, driver, id, received), "\n"); got != want {
+			t.Errorf("%s reached the agent as %q, want %q", name, got, want)
+		}
+	}
+}
+
+// Focus mode sends a modified key through GuardedExtendedKey. A pane that
+// never asked for extended keys gets nothing, where tmux would send S-Enter and
+// C-Enter as Enter and submit the prompt. tmux before 3.5 cannot report the
+// pane's key mode, so the extended pane gets the key only from 3.5 on.
+func TestGuardedExtendedKeyReachesOnlyAnAgentThatAsksForExtendedKeys(t *testing.T) {
+	driver := requireTmux(t)
+	for _, pane := range []struct {
+		name, request, want string
+	}{
+		{"legacy", "", "typed"},
+		{"extended", `printf '\033[>4;2m'; `, "\x1b[13;2u\x1b[13;5utyped"},
+	} {
+		t.Run(pane.name, func(t *testing.T) {
+			if pane.request != "" {
+				requireTmuxAtLeast(t, 3, 5)
+			}
+			id := "xguard" + strings.ReplaceAll(time.Now().Format("150405.000000"), ".", "")
+			received := filepath.Join(t.TempDir(), "keys")
+			if err := driver.Create(id, "/tmp", pane.request+"exec head -n 1 > "+ShellQuote(received), nil, 80, 24); err != nil {
+				t.Fatalf("Create: %v", err)
+			}
+			t.Cleanup(func() { driver.Kill(id) })
+			waitForForegroundCommand(t, id, "head")
+			for _, name := range []string{"S-Enter", "C-Enter"} {
+				_, args := GuardedExtendedKey(PaneTarget(id), name)
+				if err := driver.SendCommand(args...); err != nil {
+					t.Fatalf("guarded %s: %v", name, err)
+				}
+			}
+			if out, err := tmuxCmd("send-keys", "-t", PaneTarget(id), "-l", "typed").CombinedOutput(); err != nil {
+				t.Fatalf("send-keys typed: %v: %s", err, out)
+			}
+			if out, err := tmuxCmd("send-keys", "-t", PaneTarget(id), "Enter").CombinedOutput(); err != nil {
+				t.Fatalf("send-keys Enter: %v: %s", err, out)
+			}
+			if got := strings.TrimSuffix(waitForFile(t, driver, id, received), "\n"); got != pane.want {
+				t.Errorf("the agent read %q, want %q", got, pane.want)
+			}
+		})
 	}
 }
 

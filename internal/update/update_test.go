@@ -41,6 +41,25 @@ func TestParseVersion(t *testing.T) {
 	}
 }
 
+func TestIsRelease(t *testing.T) {
+	cases := map[string]bool{
+		"0.47.1":                     true,
+		"v0.47.1":                    true,
+		"dev":                        false,
+		"v0.47.1-10-g1656b508":       false,
+		"v0.47.1-10-g1656b508-dirty": false,
+		"v0.47.1-0-g1656b508":        false,
+		"1656b508":                   false,
+		"v0.47.2-0.20261106234132-2bf7711b3b5d+dirty": false,
+		"": false,
+	}
+	for in, want := range cases {
+		if got := IsRelease(in); got != want {
+			t.Errorf("IsRelease(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
+
 func TestVersionComparison(t *testing.T) {
 	if !Newer("v0.9.0", "v0.8.2") {
 		t.Fatal("newer patch should compare greater")
@@ -77,10 +96,10 @@ func TestExtractChangesHumanizesGeneratedNotes(t *testing.T) {
 
 	changes, total := extractChanges(body)
 	want := []Change{
-		{Kind: KindFix, Scope: "Groups", Text: "Make group creation immediate and reliable"},
+		{Kind: KindFix, Scope: "Groups", Text: "Make group creation immediate and reliable", Author: "@YoanWai"},
 		{Kind: KindFeature, Scope: "Config", Text: "Add Pi as a built-in tool", Author: "@steveprentice"},
 		{Kind: KindOther, Scope: "Deps", Text: "Bump gopsutil"},
-		{Kind: KindOther, Scope: "Readme", Text: "Add a badge"},
+		{Kind: KindOther, Scope: "Readme", Text: "Add a badge", Author: "@YoanWai"},
 		{Kind: KindFeature, Scope: "UI", Text: "Add a message browser with scrolling"},
 		{Kind: KindFeature, Scope: "MCP editor", Text: "Expose tool capabilities"},
 	}
@@ -153,10 +172,10 @@ func TestCheckFetchesStableCatalogAndFindsLatest(t *testing.T) {
 
 func TestCleanChangeKeepsEveryTypeAndSplitsTheScope(t *testing.T) {
 	cases := map[string]Change{
-		"feat(ui): first-run setup by @YoanWai in https://github.com/wainmann/agent-manager/pull/919":            {Kind: KindFeature, Scope: "UI", Text: "First-run setup"},
+		"feat(ui): first-run setup by @YoanWai in https://github.com/wainmann/agent-manager/pull/919":            {Kind: KindFeature, Scope: "UI", Text: "First-run setup", Author: "@YoanWai"},
 		"perf(tmux): one spawn per poll by @a in https://github.com/wainmann/agent-manager/pull/1":               {Kind: KindFix, Scope: "Tmux", Text: "One spawn per poll", Author: "@a"},
 		"test(e2e): await preview redraws by @ribeirojose in https://github.com/wainmann/agent-manager/pull/862": {Kind: KindOther, Scope: "E2E", Text: "Await preview redraws", Author: "@ribeirojose"},
-		"ci: run staticcheck by @YoanWai in https://github.com/wainmann/agent-manager/pull/910":                  {Kind: KindOther, Text: "Run staticcheck"},
+		"ci: run staticcheck by @YoanWai in https://github.com/wainmann/agent-manager/pull/910":                  {Kind: KindOther, Text: "Run staticcheck", Author: "@YoanWai"},
 		"Untyped line by @b in https://github.com/wainmann/agent-manager/pull/2":                                 {Kind: KindOther, Text: "Untyped line", Author: "@b"},
 	}
 	for bullet, want := range cases {
@@ -174,7 +193,7 @@ func TestFetchCarriesThePublishDate(t *testing.T) {
 	defer server.Close()
 	defer swapReleasesURL(server.URL)()
 
-	releases, _, _, err := fetchReleases(context.Background(), "", requestBudget)
+	releases, _, err := fetchReleases(context.Background(), nil, requestBudget)
 	if err != nil || len(releases) != 1 {
 		t.Fatalf("releases=%+v err=%v", releases, err)
 	}
@@ -184,8 +203,15 @@ func TestFetchCarriesThePublishDate(t *testing.T) {
 }
 
 func TestCheckDevBuildSkips(t *testing.T) {
-	if result, err := Check(context.Background(), t.TempDir(), "dev"); err != nil || len(result.Releases) != 0 {
-		t.Fatalf("dev build should skip: %+v, %v", result, err)
+	for _, version := range []string{"dev", "v0.0.1-10-g1656b508-dirty"} {
+		dir := t.TempDir()
+		seedCache(t, dir, cache{CheckedAt: time.Now(), Releases: []Release{{Version: "v9.0.0"}}})
+		if result, err := Check(context.Background(), dir, version); err != nil || len(result.Releases) != 0 {
+			t.Fatalf("%s build should skip: %+v, %v", version, result, err)
+		}
+		if result := Cached(dir, version); result.Latest != "" {
+			t.Fatalf("%s build was offered %s", version, result.Latest)
+		}
 	}
 }
 
@@ -298,11 +324,6 @@ func TestRefreshBypassesFreshCatalog(t *testing.T) {
 func TestStaleCatalogUsesConditionalRequest(t *testing.T) {
 	dir := t.TempDir()
 	oldCheckedAt := time.Now().Add(-checkInterval - time.Minute)
-	seedCache(t, dir, cache{
-		CheckedAt: oldCheckedAt,
-		ETag:      `"catalog-1"`,
-		Releases:  []Release{testRelease("v0.8.2", "current")},
-	})
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
@@ -313,13 +334,19 @@ func TestStaleCatalogUsesConditionalRequest(t *testing.T) {
 	}))
 	defer server.Close()
 	defer swapReleasesURL(server.URL)()
+	current := []Release{testRelease("v0.8.2", "current")}
+	seedCache(t, dir, cache{
+		CheckedAt: oldCheckedAt,
+		Pages:     []releasePage{{URL: server.URL, ETag: `"catalog-1"`, Releases: current}},
+		Releases:  current,
+	})
 
 	result, err := Check(context.Background(), dir, "v0.8.2")
-	if err != nil || calls.Load() != 1 || len(result.Releases) != 1 {
+	if err != nil || calls.Load() != 1 || len(result.Releases) != 1 || result.Releases[0].Changes[0].Text != "current" {
 		t.Fatalf("result=%+v err=%v calls=%d", result, err, calls.Load())
 	}
 	written, ok := atomicfile.ReadJSON[cache](filepath.Join(dir, cacheFile))
-	if !ok || !written.CheckedAt.After(oldCheckedAt) || written.ETag != `"catalog-1"` || written.Parser != catalogParser {
+	if !ok || !written.CheckedAt.After(oldCheckedAt) || len(written.Pages) != 1 || written.Pages[0].ETag != `"catalog-1"` || written.Parser != catalogParser {
 		t.Fatalf("conditional refresh did not advance cache: %+v", written)
 	}
 }
@@ -370,21 +397,6 @@ func TestCatalogIsWrittenToItsOwnFile(t *testing.T) {
 }
 
 func TestCatalogFromAnotherParserIsRefetchedWithoutItsETag(t *testing.T) {
-	dir := t.TempDir()
-	stale, err := json.Marshal(cache{
-		CheckedAt: time.Now(),
-		Parser:    catalogParser + 1,
-		ETag:      `"other-parser"`,
-		Releases:  []Release{testRelease("v0.40.0", "kept for the first paint")},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	seedFile(t, dir, cacheFile, string(stale))
-	if got := Cached(dir, "v0.39.0"); got.Latest != "v0.40.0" {
-		t.Fatalf("another parser's releases still paint: %+v", got)
-	}
-
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
@@ -395,6 +407,22 @@ func TestCatalogFromAnotherParserIsRefetchedWithoutItsETag(t *testing.T) {
 	}))
 	defer server.Close()
 	defer swapReleasesURL(server.URL)()
+
+	dir := t.TempDir()
+	other := []Release{testRelease("v0.40.0", "kept for the first paint")}
+	stale, err := json.Marshal(cache{
+		CheckedAt: time.Now(),
+		Parser:    catalogParser + 1,
+		Pages:     []releasePage{{URL: server.URL, ETag: `"other-parser"`, Releases: other}},
+		Releases:  other,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedFile(t, dir, cacheFile, string(stale))
+	if got := Cached(dir, "v0.39.0"); got.Latest != "v0.40.0" {
+		t.Fatalf("another parser's releases still paint: %+v", got)
+	}
 
 	result, err := Check(context.Background(), dir, "v0.39.0")
 	if err != nil || calls.Load() != 1 {
@@ -927,6 +955,9 @@ func TestParserNumberPinsTheReleaseShape(t *testing.T) {
 		1: {"version", "url", "headline", "summary", "highlights", "thanks", "changes.kind", "changes.text", "changes.author", "total_changes"},
 		2: {"version", "url", "published_at", "headline", "summary", "highlights.label", "highlights.text", "thanks.handle", "thanks.group", "thanks.text", "thanks.refs", "changes.kind", "changes.scope", "changes.text", "changes.author", "total_changes"},
 	}
+	shapes[3] = shapes[2]
+	shapes[4] = shapes[3]
+	shapes[5] = append([]string{"id"}, append(slices.Clone(shapes[4]), "changes_truncated")...)
 	want, ok := shapes[catalogParser]
 	if !ok {
 		t.Fatalf("catalogParser %d has no pinned shape: list Release's fields under it here", catalogParser)

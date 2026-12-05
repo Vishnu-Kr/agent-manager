@@ -201,6 +201,7 @@ type sessionCommands interface {
 	Read(sessionID, targetID string) (sessioncmd.SessionScreen, error)
 	Revive(sessionID, targetID string) (sessioncmd.Session, error)
 	Kill(sessionID, targetID string) (sessioncmd.Session, error)
+	Delete(sessionID, targetID string) (sessioncmd.Deletion, error)
 	Archive(sessionID, targetID string, archived bool) (sessioncmd.Session, error)
 	Move(sessionID, targetID, group string) (sessioncmd.Session, error)
 	EndAfterTurn(sessionID, action string) (sessioncmd.AfterTurn, error)
@@ -368,12 +369,12 @@ func newServerWithMailbox(sessionID, version string, proactive bool, terminals t
 
 	addTool(server, noCaller, &mcp.Tool{
 		Name: "list_sessions",
-		Description: "Call first whenever the work involves another agent: before delegating, before reporting what the fleet is doing, and to find the id of a session to read, prompt, revive, kill or archive. " +
+		Description: "Call first whenever the work involves another agent: before delegating, before reporting what the fleet is doing, and to find the id of a session to read, prompt, revive, kill, delete or archive. " +
 			"Lists every agent session Agent Manager knows with ids, names, CLIs, groups, directories, worktree branches, statuses (starting, working, waiting, finished, idle, errored, dead) and which row is this session. " +
 			"These are separate CLI processes running on the user's machine, each with its own context and its own conversation, and any CLI the user configured: Claude Code, Codex, Gemini and others, not only Claude. " +
 			"They are not this conversation's subagents, they outlive this conversation, and the user watches them all in one list; nothing else this session can call reports them. " +
 			"Reuse a relevant idle session instead of creating another; otherwise call create_session. " +
-			"Sessions on the user's SSH connections follow this machine's, with host set and ids written host::id, which read_session, send_session, kill_session, revive_session, archive_session and move_session take as they are.",
+			"Sessions on the user's SSH connections follow this machine's, with host set and ids written host::id, which read_session, send_session, kill_session, delete_session, revive_session, archive_session and move_session take as they are.",
 		Annotations: toolAnnotations(true, false, false),
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args listSessionsArgs) (*mcp.CallToolResult, listSessionsOutput, error) {
 		listed, err := sessions.List(sessionID)
@@ -481,9 +482,10 @@ func newServerWithMailbox(sessionID, version string, proactive bool, terminals t
 
 	addTool(server, noCaller, &mcp.Tool{
 		Name: "message_status",
-		Description: "Check what happened to a message send_session queued: still queued, held, delivered into the agent's prompt, dropped, or answered. " +
+		Description: "Check what happened to a message send_session queued: still queued, held, delivered into the agent's prompt, unsubmitted, dropped, or answered. " +
 			"Call it when you need to know a handoff landed before you build on it, instead of reading the other agent's screen. " +
 			"Held means nothing will type it in as things stand: the recipient's screen is showing a dialog that has to be answered first, or its session is archived or no longer running, and reason says which. " +
+			"Unsubmitted means it was pasted into the prompt and was last seen still sitting there unsent. It will not be retried, and an Enter pressed in that session may still send it, so read that session before sending it again. " +
 			"Dropped means it never reached the prompt and will not be retried, so send it again.",
 		Annotations: toolAnnotations(true, false, false),
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args messageStatusArgs) (*mcp.CallToolResult, sessioncmd.MessageState, error) {
@@ -551,6 +553,7 @@ func newServerWithMailbox(sessionID, version string, proactive bool, terminals t
 		}
 		return textContent("killed " + sessioncmd.FormatSession(killed)), killed, nil
 	})
+	addDeleteSession(server, noCaller, sessionID, sessions, remotes)
 
 	addTool(server, noCaller, &mcp.Tool{
 		Name: "archive_session",
@@ -721,7 +724,7 @@ func newServerWithMailbox(sessionID, version string, proactive bool, terminals t
 
 	addTool(server, noCaller, &mcp.Tool{
 		Name: "list_groups",
-		Description: "List the groups sessions and terminals are filed under, with each group's default directory, worktree default and session count. " +
+		Description: "List the groups sessions and terminals are filed under, with each group's default directory, worktree default, base ref and session count. " +
 			"Call before passing a group to create_session or create_terminal, since a group must already exist. " +
 			"Groups on the user's SSH connections follow this machine's with host set; pass that host beside the path.",
 		Annotations: toolAnnotations(true, false, false),

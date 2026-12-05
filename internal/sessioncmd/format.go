@@ -61,6 +61,15 @@ func FormatSession(session Session) string {
 	return line
 }
 
+// FormatDeletion is what both fronts print once a delete went through.
+func FormatDeletion(deleted Deletion) string {
+	line := "deleted " + FormatSession(deleted.Session)
+	if deleted.Notice != "" {
+		line += "\n" + deleted.Notice
+	}
+	return line
+}
+
 func FormatSessionList(sessions []Session) string {
 	if len(sessions) == 0 {
 		return "no agent sessions"
@@ -300,6 +309,16 @@ func FormatGroupRemoval(removal GroupRemoval) string {
 	return line
 }
 
+// FormatGroupDeletion names the groups a delete with their sessions removed
+// and how many sessions went with them.
+func FormatGroupDeletion(deletion GroupDeletion) string {
+	line := fmt.Sprintf("deleted %s and the %d session(s) in them", strings.Join(deletion.Removed, ", "), len(deletion.Deleted))
+	if deletion.Notice != "" {
+		line += "\n" + deletion.Notice
+	}
+	return line
+}
+
 func FormatGroupList(groups []Group) string {
 	if len(groups) == 0 {
 		return "no groups; sessions live in the root"
@@ -312,6 +331,9 @@ func FormatGroupList(groups []Group) string {
 		}
 		if group.Worktree != "" {
 			line += "; worktree=" + group.Worktree
+		}
+		if group.Base != "" {
+			line += "; base=" + group.Base
 		}
 		if group.Archived {
 			line += "; archived"

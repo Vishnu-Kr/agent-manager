@@ -62,7 +62,7 @@ func TestSnapshotIsCleaned(t *testing.T) {
 		{"id":"t2"},
 		{"id":"t3","parent_id":"$(whoami)"},
 		{"id":"t4\n"}],
-	"groups":[{"path":"`+hostile+`","directory":"`+hostile+`","worktree":"`+hostile+`"}]}`)
+	"groups":[{"path":"`+hostile+`","directory":"`+hostile+`","worktree":"`+hostile+`","base":"`+hostile+`"}]}`)
 	got, err := c.Snapshot(context.Background(), "gpu")
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +76,7 @@ func TestSnapshotIsCleaned(t *testing.T) {
 			{ID: "t1", Name: clean, Group: clean, Directory: clean, Status: clean, ParentID: "a1", ParentName: clean},
 			{ID: "t2"},
 		},
-		Groups: []sessioncmd.Group{{Path: clean, Directory: clean, Worktree: clean}},
+		Groups: []sessioncmd.Group{{Path: clean, Directory: clean, Worktree: clean, Base: clean}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Snapshot =\n%+v\nwant\n%+v", got, want)
@@ -108,7 +108,16 @@ func TestResultsAreCleaned(t *testing.T) {
 		}
 	}
 
-	c, _ := recorder(t, `{"id":"t1","name":"`+hostile+`","parent_id":"a1","parent_name":"`+hostile+`"}`)
+	c, _ := recorder(t, `{"id":"s1","name":"`+hostile+`","notice":"`+hostile+`"}`)
+	if got, err := c.Delete(ctx, ref); err != nil || got != (sessioncmd.Deletion{Session: sessioncmd.Session{ID: "s1", Name: "xy"}, Notice: "xy"}) {
+		t.Errorf("Delete = %+v, %v", got, err)
+	}
+	c, _ = recorder(t, `{"id":"s1;reboot"}`)
+	if got, err := c.Delete(ctx, ref); err == nil {
+		t.Errorf("Delete accepted an unsafe id: %+v", got)
+	}
+
+	c, _ = recorder(t, `{"id":"t1","name":"`+hostile+`","parent_id":"a1","parent_name":"`+hostile+`"}`)
 	if got, err := c.CreateTerminal(ctx, "gpu", sessioncmd.CreateTerminalOptions{}); err != nil ||
 		got != (sessioncmd.Terminal{ID: "t1", Name: "xy", ParentID: "a1", ParentName: "xy"}) {
 		t.Errorf("CreateTerminal = %+v, %v", got, err)

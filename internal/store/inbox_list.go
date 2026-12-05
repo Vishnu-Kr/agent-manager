@@ -21,7 +21,7 @@ type ListedMessage struct {
 }
 
 const inboxColumns = `id, session_id, sender_id, sender_name, subject, body, fingerprint,
-       sent_at, claimed_at, delivered_at, dropped_at, read_at`
+       sent_at, claimed_at, delivered_at, dropped_at, unsubmitted_at, read_at`
 
 type inboxRow interface {
 	Scan(dest ...any) error
@@ -29,9 +29,9 @@ type inboxRow interface {
 
 func scanInboxMessage(row inboxRow, extra ...any) (InboxMessage, error) {
 	var msg InboxMessage
-	var sentAt, claimedAt, deliveredAt, droppedAt, readAt int64
+	var sentAt, claimedAt, deliveredAt, droppedAt, unsubmittedAt, readAt int64
 	dest := append([]any{&msg.ID, &msg.SessionID, &msg.SenderID, &msg.SenderName, &msg.Subject, &msg.Body, &msg.Fingerprint,
-		&sentAt, &claimedAt, &deliveredAt, &droppedAt, &readAt}, extra...)
+		&sentAt, &claimedAt, &deliveredAt, &droppedAt, &unsubmittedAt, &readAt}, extra...)
 	if err := row.Scan(dest...); err != nil {
 		return InboxMessage{}, err
 	}
@@ -39,6 +39,7 @@ func scanInboxMessage(row inboxRow, extra ...any) (InboxMessage, error) {
 	msg.ClaimedAt = decodeTime(claimedAt)
 	msg.DeliveredAt = decodeTime(deliveredAt)
 	msg.DroppedAt = decodeTime(droppedAt)
+	msg.UnsubmittedAt = decodeTime(unsubmittedAt)
 	msg.ReadAt = decodeTime(readAt)
 	return msg, nil
 }

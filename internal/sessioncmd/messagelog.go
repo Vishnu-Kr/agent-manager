@@ -22,8 +22,8 @@ type MessageEntry struct {
 	ToName        string `json:"to_name"`
 	SentAt        string `json:"sent_at" jsonschema:"RFC3339 time the message was sent"`
 	Subject       string `json:"subject" jsonschema:"the subject its sender gave, or else the first line of the message, cut short"`
-	State         string `json:"state" jsonschema:"queued, held, delivered, dropped or answered, as message_status reports them"`
-	Reason        string `json:"reason,omitempty" jsonschema:"why a held or dropped message is in that state, and what to do about it"`
+	State         string `json:"state" jsonschema:"queued, held, delivered, unsubmitted, dropped or answered, as message_status reports them"`
+	Reason        string `json:"reason,omitempty" jsonschema:"why a held, unsubmitted or dropped message is in that state, and what to do about it"`
 	DeliveredAt   string `json:"delivered_at,omitempty" jsonschema:"RFC3339 time the message reached the prompt"`
 	QueuePosition int    `json:"queue_position,omitempty" jsonschema:"while undelivered, its place in the recipient's queue; 1 means it is next"`
 	Body          string `json:"body,omitempty" jsonschema:"the full message, on a single read only"`
@@ -98,6 +98,10 @@ func outcomeOf(msg store.InboxMessage, heldReason func(recipient string) (string
 	switch {
 	// A drop stamps the delivery column as well, so that a message nothing
 	// will ever type leaves the queue, and is read first for that reason.
+	// An unsubmitted message is stamped dropped too, for a manager from
+	// before that state, so it is read before the drop.
+	case !msg.UnsubmittedAt.IsZero():
+		return messageOutcome{State: "unsubmitted", Reason: "Agent Manager pasted it into the prompt and last saw it still there unsent, and never types a message twice. An Enter pressed in that session may still send it, so read that session's screen before sending it again"}, nil
 	case !msg.DroppedAt.IsZero():
 		return messageOutcome{State: "dropped", Reason: "Agent Manager could not type it into the pane, and never retries a message; send it again"}, nil
 	case !msg.ReadAt.IsZero():

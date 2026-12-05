@@ -132,3 +132,29 @@ func TestMessagesShareMessageStatusWording(t *testing.T) {
 		t.Fatalf("missing message err = %v", err)
 	}
 }
+
+func TestMessagesReadAnUnsubmittedMessageTheWayMessageStatusDoes(t *testing.T) {
+	h := newSessionHarness(t)
+	worker, err := h.sessions.Create(h.caller.ID, CreateSessionOptions{Tool: "resting", Name: "worker"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	sent, err := h.sessions.Send(h.caller.ID, worker.ID, "", "rebase on main")
+	if err != nil {
+		t.Fatalf("Send: %v", err)
+	}
+	if err := h.store.MarkUnsubmitted(sent.MessageID, time.Now()); err != nil {
+		t.Fatalf("MarkUnsubmitted: %v", err)
+	}
+	status, err := h.sessions.MessageStatus(h.caller.ID, sent.MessageID)
+	if err != nil {
+		t.Fatalf("MessageStatus: %v", err)
+	}
+	read, err := h.sessions.ReadMessage("", sent.MessageID)
+	if err != nil {
+		t.Fatalf("ReadMessage: %v", err)
+	}
+	if status.State != "unsubmitted" || read.State != status.State || read.Reason != status.Reason {
+		t.Fatalf("read = %+v, message_status = %+v", read, status)
+	}
+}

@@ -52,6 +52,22 @@ func TestAgentPaneTheme(t *testing.T) {
 	}
 }
 
+// The 16 standard colors are the host's under every theme, since the host
+// draws captured rows in its own palette.
+func TestAgentPaneThemeKeepsTheHostPalette(t *testing.T) {
+	t.Cleanup(func() { applyTheme(uitheme.Palettes[0]) })
+	t.Cleanup(func() { SetHostPalette(nil) })
+	host := make([]string, 16)
+	host[1] = "#cc241d"
+	SetHostPalette(host)
+	for _, name := range []string{"catppuccin latte", "tokyo night"} {
+		applyTheme(uitheme.Palettes[uitheme.Index(name)])
+		if got := paneTheme().Palette; !reflect.DeepEqual(got, host) {
+			t.Errorf("%s: pane palette = %q, want the host's %q", name, got, host)
+		}
+	}
+}
+
 // Agents resolve their own palette against the pane background, so a theme
 // switch has to reach the tmux server as well as the manager's own frame.
 func TestThemeSwitchPushesPaneBackground(t *testing.T) {
@@ -181,8 +197,12 @@ func TestGlyphModesCoverEveryBuiltinTool(t *testing.T) {
 					t.Errorf("%s mark %q must occupy one cell", state, mark)
 				}
 			}
-			if g.StatusGlyph(status.Dead) != g.StatusGlyph(status.Errored) {
-				t.Fatal("dead sessions lost their error mark")
+			deadMark := "✕"
+			if mode == presentation.GlyphModeBasic {
+				deadMark = "x"
+			}
+			if got := g.StatusGlyph(status.Dead); got != deadMark || got == g.StatusGlyph(status.Errored) {
+				t.Fatalf("dead mark = %q, want %q distinct from errored", got, deadMark)
 			}
 			marks := append([]string(nil), g.StartupFrames...)
 			fields := reflect.ValueOf(g)
@@ -223,12 +243,12 @@ func TestGlyphModesCoverEveryBuiltinTool(t *testing.T) {
 
 func TestGlyphModeKeepsModelsIndependentAndAdvancedAppearance(t *testing.T) {
 	basic, advanced := &Model{prefs: preferences{glyphMode: presentation.GlyphModeBasic}}, &Model{prefs: preferences{glyphMode: presentation.GlyphModeAdvanced}}
-	want := map[string]string{status.Working: "◐", status.Starting: "◌", status.Waiting: "◆", status.Finished: "●", status.Errored: "✕", status.Idle: "○"}
+	want := map[string]string{status.Working: "◐", status.Starting: "◌", status.Waiting: "◆", status.Finished: "●", status.Errored: "!", status.Dead: "✕", status.Idle: "○"}
 	for state, mark := range want {
 		if got := advanced.glyphs().StatusGlyph(state); got != mark {
 			t.Errorf("advanced %s = %q want %q", state, got, mark)
 		}
-		if basic.glyphs().StatusGlyph(state) == mark {
+		if state != status.Errored && basic.glyphs().StatusGlyph(state) == mark {
 			t.Errorf("advanced choice leaked into basic model for %s", state)
 		}
 	}
@@ -241,8 +261,11 @@ func TestGlyphModeKeepsModelsIndependentAndAdvancedAppearance(t *testing.T) {
 		m.services.listKeys = keybind.DefaultList()
 		m.openHelp()
 		m.layout.width, m.layout.height = 120, 100
-		if !strings.Contains(ansi.Strip(viewHelpOf(m)), m.glyphs().StatusGlyph(status.Working)+" working") {
-			t.Fatal("help and renderer disagree")
+		help := ansi.Strip(viewHelpOf(m))
+		for _, state := range []string{status.Working, status.Errored, status.Dead} {
+			if !strings.Contains(help, m.glyphs().StatusGlyph(state)+" "+state) {
+				t.Errorf("help and renderer disagree for %s", state)
+			}
 		}
 		ring := ansi.Strip(strings.Join(uistartup.Ring(m.glyphs(), 40, 10, "loading", 0, uitheme.Current()), "\n"))
 		for _, mark := range []string{m.glyphs().LoaderHead, m.glyphs().LoaderTail, m.glyphs().LoaderRest} {

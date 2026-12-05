@@ -58,7 +58,7 @@ func clock(at, now time.Time) string {
 
 func stateStyle(state string) lipgloss.Style {
 	switch state {
-	case "held":
+	case "held", "unsubmitted":
 		return uitheme.WarnStyle()
 	case "dropped":
 		return uitheme.ErrStyle()
@@ -99,7 +99,7 @@ func listLines(log Log, cursor, width int, now time.Time, mode presentation.Glyp
 	return lines, owners
 }
 
-// reasonLines wraps a hold or drop reason under its message at spaces only,
+// reasonLines wraps the reason a message is held or retired under its message at spaces only,
 // so the command that clears it stays whole on a narrow card.
 func reasonLines(reason string, width int) []string {
 	const indent = "    "
