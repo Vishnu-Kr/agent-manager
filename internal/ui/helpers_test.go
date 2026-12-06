@@ -28,6 +28,7 @@ import (
 	uieffects "github.com/YoanWai/agent-manager/internal/ui/effects"
 	uifocus "github.com/YoanWai/agent-manager/internal/ui/focus"
 	uigeometry "github.com/YoanWai/agent-manager/internal/ui/geometry"
+	uisettings "github.com/YoanWai/agent-manager/internal/ui/settings"
 	uilaunch "github.com/YoanWai/agent-manager/internal/ui/spawn/launch"
 	uiworkspace "github.com/YoanWai/agent-manager/internal/ui/workspace"
 	tea "github.com/charmbracelet/bubbletea"
@@ -225,6 +226,11 @@ func buildModelWithStorePath(t *testing.T, dbPath string) *Model {
 	}
 	st := openTestStore(t, dbPath)
 	t.Cleanup(func() { st.Close() })
+	// The suite pins the frame's legend, header and detail head, which
+	// the minimal chrome leaves out; its own tests turn it back on.
+	if err := st.SetSetting(uisettings.ChromeSetting, "full"); err != nil {
+		t.Fatalf("chrome setting: %v", err)
+	}
 
 	driver, err := tmux.NewWithSocket(testServer(t))
 	if err != nil {

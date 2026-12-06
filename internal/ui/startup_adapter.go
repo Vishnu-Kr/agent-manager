@@ -59,3 +59,10 @@ func startingLoader(g presentation.GlyphSet, starting bool, preview string, widt
 	}
 	return uistartup.Ring(g, width, height, "starting up", phase, uitheme.Current())
 }
+
+// SetTerminalTitle names the terminal window after the manager (OSC 2), so
+// its tab reads as the manager rather than the shell that started it. The
+// shell's own prompt names the window again once the manager exits.
+func SetTerminalTitle(title string) {
+	emitToTerminal("\x1b]2;" + title + "\x07")
+}

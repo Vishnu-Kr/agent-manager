@@ -713,6 +713,9 @@ func TestSettingsEscWithoutChangesWritesNothing(t *testing.T) {
 
 	values, hidden, hiddenErr := uipersist.SettingsReadback(uipersist.StoreWriter{Store: m.services.store})
 	for _, value := range values {
+		if value.Key == uisettings.ChromeSetting {
+			continue // buildModel pins it before the dialog opens
+		}
 		raw, err := m.services.store.Setting(value.Key)
 		if err != nil || raw != "" {
 			t.Errorf("%s=%q err %v, want unwritten", value.Key, raw, err)

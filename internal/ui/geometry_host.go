@@ -24,8 +24,16 @@ func (h geometryHost) Layout() uigeometry.Layout {
 		FooterRows:      func() int { return lipgloss.Height(h.m.viewFooter()) },
 		QuickFooterRows: h.quickFooterRows,
 		QuickBar:        h.m.quick() != nil,
-		Detail:          func(inner int) int { return lipgloss.Height(h.m.viewDetail(inner)) },
+		Detail:          h.detail(),
 	}
+}
+
+// detail measures the detail head, which the minimal chrome leaves out.
+func (h geometryHost) detail() func(inner int) int {
+	if h.m.prefs.minimalChrome {
+		return nil
+	}
+	return func(inner int) int { return lipgloss.Height(h.m.viewDetail(inner)) }
 }
 
 // quickFooterRows is the taller footer the quick bar paints, or zero when no

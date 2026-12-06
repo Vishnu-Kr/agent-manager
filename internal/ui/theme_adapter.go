@@ -189,6 +189,9 @@ type preferences struct {
 	// read them every frame.
 	hideHeader bool
 	hideStats  bool
+	// minimalChrome trims the frame to the wordmark, the list, the pane and
+	// a one-row key hint. On polarity: a bare Model{} keeps the full frame.
+	minimalChrome bool
 	// mouseDisabled mirrors the persisted mouse-reporting setting: true gives
 	// the rail and content column back to the terminal's own click-drag text
 	// selection. Read on every Update via syncMouseCapture. Named for its off

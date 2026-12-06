@@ -165,7 +165,10 @@ func (m *Model) contentLines(width, height int) []contentLine {
 		return out
 	}
 
-	body := ours(uitheme.SplitLines(m.viewDetail(inner)))
+	var body []contentLine
+	if !m.prefs.minimalChrome {
+		body = ours(uitheme.SplitLines(m.viewDetail(inner)))
+	}
 	rest := height - len(body) - 1
 	if rest >= 3 {
 		if group, ok := m.selectedGroup(); ok {
@@ -174,7 +177,7 @@ func (m *Model) contentLines(width, height int) []contentLine {
 		} else {
 			separator := contentLine{Rule: true}
 			if m.focused() {
-				separator = contentLine{Text: focusTopRule(width, m.services.keys), Raw: true}
+				separator = contentLine{Text: m.focusSeparator(width), Raw: true}
 			}
 			body = append(body, separator)
 			body = append(body, m.previewLines(width, rest, gutter, m.listChromeRows()+len(body))...)

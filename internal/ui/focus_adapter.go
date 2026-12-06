@@ -520,6 +520,16 @@ func focusTopRule(width int, keys keybind.Table) string {
 	return uifocus.TopRuleFor(width, keys)
 }
 
+// focusSeparator caps the focused pane. The minimal chrome names only the
+// state, since its footer already holds the ways back.
+func (m *Model) focusSeparator(width int) string {
+	if !m.prefs.minimalChrome {
+		return focusTopRule(width, m.services.keys)
+	}
+	text := " focused "
+	return uitheme.AnnotationStyle().Render(text) + uitheme.FocusEdgeStyle().Render(strings.Repeat("─", max(width-len(text), 0)))
+}
+
 var (
 	_ uifocus.Root      = focusRoot{}
 	_ uifocus.SavedRoot = focusSavedRoot{}

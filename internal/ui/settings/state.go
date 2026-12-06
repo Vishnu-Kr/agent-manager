@@ -26,6 +26,10 @@ const (
 	ListDensitySetting   = "list_density"
 	HideHeaderSetting    = "hide_header"
 	HideStatsSetting     = "hide_stats"
+	// ChromeSetting is how much the frame shows around the sessions:
+	// "minimal" keeps the wordmark, the list, the pane and a one-row key
+	// hint; "full" adds the fleet readings, the detail head and the legend.
+	ChromeSetting = "chrome"
 	// BackgroundSetting is what fills the backdrop's cells: "terminal"
 	// leaves the terminal's own colors, anything else paints the theme's.
 	BackgroundSetting = "background"
@@ -66,6 +70,7 @@ const (
 	FieldSessionLayout
 	FieldHeader
 	FieldStats
+	FieldChrome
 	FieldLayout
 	FieldReviewScope
 	FieldFocusKey
@@ -105,6 +110,7 @@ type State struct {
 	FullLayout      bool
 	HideHeader      bool
 	HideStats       bool
+	MinimalChrome   bool
 	MouseDisabled   bool
 	WorktreeDefault bool
 	BaseFetch       bool

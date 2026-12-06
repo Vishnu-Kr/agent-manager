@@ -401,6 +401,7 @@ func run() (resultErr error) {
 	// frame. Under a hosting tmux they stay the session's own.
 	ui.EnableTerminalPassthrough()
 	ui.SyncTerminalColors()
+	ui.SetTerminalTitle("Agent Manager")
 	ctx, cancel := context.WithCancel(context.Background())
 	done := model.StartPoller(ctx, program.Send)
 	var stopOnce sync.Once

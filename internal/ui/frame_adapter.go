@@ -117,6 +117,9 @@ func (m *Model) viewHeaderRows() []string {
 	if tag := m.updateTag(); tag != "" {
 		header.Tag = uitheme.SubtleStyle().Render("  ") + tag
 	}
+	if m.prefs.minimalChrome {
+		header.Scope, header.Agents, header.Rollup = "", "", nil
+	}
 	return []string{header.Row()}
 }
 
@@ -321,6 +324,9 @@ func (m *Model) footer() legend {
 	if s, ok := surfaceOf[*uidialogs.RenameSurface](m); ok {
 		return m.transientFooter(legendSection{Title: "Rename", Pairs: s.Footer()})
 	}
+	if m.prefs.minimalChrome {
+		return m.minimalFooter()
+	}
 	if m.focused() {
 		return footer.Transient(footer.Focused(m.focusFooter()))
 	}
@@ -338,6 +344,10 @@ func (m *Model) footerOf() uiframe.Footer {
 		ArrowStep:   m.prefs.arrowStep,
 	}
 	footer.ListHeight = func() int { return m.layout.footer.ListHeight(footer) }
+	if m.prefs.minimalChrome {
+		// The resting footer is one row, so a mode's tier takes only what it needs.
+		footer.ListHeight = func() int { return 1 }
+	}
 	return footer
 }
 
