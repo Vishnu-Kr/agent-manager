@@ -50,27 +50,65 @@ exit 0
 }
 
 func TestSendTextContextKillsAndReapsTransportBeforeReturning(t *testing.T) {
+	t.Run("child-ready", func(t *testing.T) { testCanceledPasteTransport(t, false) })
+	t.Run("fork-window", func(t *testing.T) { testCanceledPasteTransport(t, true) })
+}
+
+func testCanceledPasteTransport(t *testing.T, cancelBeforeForkAck bool) {
 	dir := t.TempDir()
 	started := filepath.Join(dir, "started")
+	handedOff := filepath.Join(dir, "handed-off")
 	parentPID := filepath.Join(dir, "parent-pid")
-	late := filepath.Join(dir, "late-child")
+	gatePath := filepath.Join(dir, "gate")
+	livenessPath := filepath.Join(dir, "liveness")
+	for _, path := range []string{gatePath, livenessPath} {
+		if err := syscall.Mkfifo(path, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gate, err := os.OpenFile(gatePath, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer gate.Close()
+	// The driver owns command creation, so open the fixture writer in the
+	// transport itself. Only its descendants can inherit that writer.
+	liveness, err := syscall.Open(livenessPath, syscall.O_RDONLY|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer syscall.Close(liveness)
+	child := "read -r release <&3"
+	beforeFork := ": > " + ShellQuote(started)
+	afterFork := ""
+	if !cancelBeforeForkAck {
+		child = beforeFork + "\n" + child
+		beforeFork = ""
+		// Prove the child holds the writer after exec by dropping the parent's copy.
+		afterFork = "exec 4>&-\n: > " + ShellQuote(handedOff)
+	}
+
 	stub := filepath.Join(dir, "tmux")
 	script := fmt.Sprintf(`#!/bin/sh
 case " $* " in
   *" paste-buffer "*)
     echo $$ > %s
-    : > %s
-    (sleep 0.5; echo late > %s) &
-    while :; do sleep 1; done
+    exec 3< %s 4> %s
+    %s
+    sh -c %s </dev/null >/dev/null 2>&1 &
+    %s
+    wait
     ;;
 esac
 exit 0
-`, ShellQuote(parentPID), ShellQuote(started), ShellQuote(late))
+`, ShellQuote(parentPID), ShellQuote(gatePath), ShellQuote(livenessPath),
+		beforeFork, ShellQuote(child), afterFork)
 	if err := os.WriteFile(stub, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	driver := &Driver{bin: stub, socket: testSocket}
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	type response struct {
 		result SendResult
 		err    error
@@ -84,12 +122,23 @@ exit 0
 	deadline := time.Now().Add(2 * time.Second)
 	for {
 		if _, err := os.Stat(started); err == nil {
-			break
+			if cancelBeforeForkAck {
+				break
+			}
+			if _, err := os.Stat(handedOff); err == nil {
+				break
+			}
 		}
 		if time.Now().After(deadline) {
 			t.Fatal("transport never reached paste-buffer")
 		}
-		time.Sleep(10 * time.Millisecond)
+		time.Sleep(time.Millisecond)
+	}
+	var buf [1]byte
+	if !cancelBeforeForkAck {
+		if _, err := syscall.Read(liveness, buf[:]); !errors.Is(err, syscall.EAGAIN) {
+			t.Fatalf("transport did not hold the liveness writer before cancel: %v", err)
+		}
 	}
 	cancel()
 	var got response
@@ -105,6 +154,9 @@ exit 0
 		t.Fatalf("canceled paste result = %+v", got.result)
 	}
 
+	if n, err := syscall.Read(liveness, buf[:]); n != 0 || err != nil {
+		t.Fatalf("transport can resume after guard-safe return: liveness read = %d, %v", n, err)
+	}
 	rawPID, err := os.ReadFile(parentPID)
 	if err != nil {
 		t.Fatal(err)
@@ -115,10 +167,6 @@ exit 0
 	}
 	if err := syscall.Kill(pid, 0); !errors.Is(err, syscall.ESRCH) {
 		t.Fatalf("transport process %d still exists after return: %v", pid, err)
-	}
-	time.Sleep(650 * time.Millisecond)
-	if _, err := os.Stat(late); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("transport child resumed after guard-safe return: %v", err)
 	}
 }
 

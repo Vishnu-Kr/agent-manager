@@ -734,7 +734,7 @@ func TestInboxWaitsOnAComposerThatClearsAfterRedrawing(t *testing.T) {
 
 // A paste no Enter submits never reached the agent. Recording it as
 // delivered leaves its sender waiting on a reply that cannot come.
-func TestInboxRecordsAPasteNoEnterSubmittedAsDropped(t *testing.T) {
+func TestInboxRecordsAPasteNoEnterSubmittedAsUnsubmitted(t *testing.T) {
 	m := buildModel(t)
 	sess := spawnedSession(t, m, "stuck-tool")
 	id := queueMessage(t, m, sess.ID, "rebase on main\nthen run the suite")
@@ -748,7 +748,7 @@ func TestInboxRecordsAPasteNoEnterSubmittedAsDropped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if state.DroppedAt.IsZero() {
+	if state.UnsubmittedAt.IsZero() || state.DroppedAt.IsZero() {
 		t.Fatalf("an unsubmitted paste was recorded as %+v", state)
 	}
 	if queued, _ := m.store.QueuedCount(sess.ID); queued != 0 {
@@ -822,7 +822,7 @@ func inboxStall(t *testing.T, m *harness, sessionID string) string {
 	}
 	clean := ansi.Strip(pane)
 	fmt.Fprintf(&report, "typingHold=%q\n", m.poller.engine.TypingHold(sess.Tool, clean))
-	if typed, err := m.poller.promptCarriesTypedText(sess, clean); err != nil {
+	if typed, err := m.poller.promptCarriesTypedText(sess); err != nil {
 		fmt.Fprintf(&report, "promptCarriesTypedText: %v\n", err)
 	} else {
 		fmt.Fprintf(&report, "promptCarriesTypedText=%v\n", typed)

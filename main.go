@@ -266,7 +266,8 @@ func withConfigDir(command cli.Command) func([]string) error {
 //
 // A process no managed pane started speaks for the session that owns its
 // conversation: a conversation the manager launched keeps its session once
-// /background or /fork moves it to the daemon. One nobody launched, such
+// /background or /fork moves it to the daemon. The ancestry stops at the
+// daemon, which sits below the pane of the session that started it. One nobody launched, such
 // as a claude started by hand in a session's shell, has no owner, and the
 // process is no session's caller, whatever its environment says.
 //
@@ -397,8 +398,7 @@ func run() (resultErr error) {
 	}
 	// The terminal's own text and background colors follow the theme while
 	// the manager runs, so window padding outside the cell grid matches the
-	// frame — through tmux's passthrough envelope when a multiplexer is
-	// hosting us.
+	// frame. Under a hosting tmux they stay the session's own.
 	ui.EnableTerminalPassthrough()
 	ui.SyncTerminalColors()
 	ctx, cancel := context.WithCancel(context.Background())
