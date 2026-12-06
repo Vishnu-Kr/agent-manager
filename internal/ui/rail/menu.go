@@ -2,6 +2,7 @@ package rail
 
 import (
 	"github.com/YoanWai/agent-manager/internal/keybind"
+	remote "github.com/YoanWai/agent-manager/internal/remote/value"
 	"github.com/YoanWai/agent-manager/internal/ui/presentation"
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -45,17 +46,22 @@ func (m *Model) openCopyMenu(index, x, y int, atRow bool) Decision {
 }
 
 // copyMenuItems lists only the values the row has: a reply needs a live
-// local agent pane, and the branch and conversation id are known for some
-// sessions only.
+// agent pane this manager reads, and the branch and conversation id are
+// known for some sessions only. A remote id is written host::id, the form
+// the MCP tools and the CLI take for a row on a connection.
 func copyMenuItems(row treeRow) []menuItem {
 	s := row.sess
 	var items []menuItem
-	if row.host == "" && !s.IsShell && s.Status != "dead" {
+	if row.host == "" && !s.IsShell && !s.Elsewhere && s.Status != "dead" {
 		items = append(items, menuItem{label: "Newest reply", action: CopyReply, key: "y"})
+	}
+	id := s.ID
+	if row.host != "" {
+		id = remote.Ref{Host: row.host, ID: s.ID}.String()
 	}
 	for _, entry := range []struct{ key, label, what, value string }{
 		{"n", "Name", "name", s.Name},
-		{"i", "Session id", "session id", s.ID},
+		{"i", "Session id", "session id", id},
 		{"d", "Directory", "directory", s.Cwd},
 		{"b", "Worktree branch", "branch", s.Branch},
 		{"c", "Conversation id", "conversation id", s.AgentSessionID},

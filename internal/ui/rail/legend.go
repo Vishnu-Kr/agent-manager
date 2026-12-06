@@ -64,10 +64,11 @@ func (m Model) RowLegend(ctx LegendContext) Legend {
 		})}
 	}
 	if m.showArchived {
-		return Legend{Title: "Archived", Pairs: boundPairs([][2]string{
-			{k(keybind.Editor), "editor"}, {k(keybind.Rename), "rename"}, {k(keybind.Move), "move"},
-			m.archiveRestoreLegend(ctx), {k(keybind.Delete), "delete"},
-		})}
+		pairs := [][2]string{{k(keybind.Editor), "editor"}, {k(keybind.Rename), "rename"}, {k(keybind.Move), "move"}}
+		if ctx.Row.Kind == SessionRow {
+			pairs = append(pairs, [2]string{k(keybind.CopyReply), "copy"})
+		}
+		return Legend{Title: "Archived", Pairs: boundPairs(append(pairs, m.archiveRestoreLegend(ctx), [2]string{k(keybind.Delete), "delete"}))}
 	}
 	if ctx.Row.Kind == GroupRow {
 		foldAction := "fold"

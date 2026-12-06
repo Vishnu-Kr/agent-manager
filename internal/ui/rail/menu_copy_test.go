@@ -66,6 +66,7 @@ func TestCopyMenuHidesWhatTheRowLacks(t *testing.T) {
 		{"bare agent", Selection{Kind: SessionRow, SessionID: "a"}, []Session{{ID: "a", Name: "a", Cwd: "/a"}}, nil, []string{"y", "n", "i", "d"}},
 		{"dead agent", Selection{Kind: SessionRow, SessionID: "a"}, []Session{{ID: "a", Name: "a", Cwd: "/a", Status: "dead"}}, nil, []string{"n", "i", "d"}},
 		{"terminal", Selection{Kind: SessionRow, SessionID: "t"}, []Session{{ID: "t", Name: "t", Cwd: "/t", IsShell: true, Branch: "am/t"}}, nil, []string{"n", "i", "d", "b"}},
+		{"agent elsewhere", Selection{Kind: SessionRow, SessionID: "a"}, []Session{{ID: "a", Name: "a", Cwd: "/a", Elsewhere: true}}, nil, []string{"n", "i", "d"}},
 		{"remote agent", Selection{Kind: SessionRow, SessionID: "r", Host: "box"}, nil,
 			[]Host{{Name: "box", State: HostOnline, Sessions: []Session{{ID: "r", Name: "r", Cwd: "/r", AgentSessionID: "conv"}}}}, []string{"n", "i", "d", "c"}},
 	} {
@@ -122,5 +123,22 @@ func TestCopyMenuFromAKeySitsBesideItsRow(t *testing.T) {
 	line := slices.IndexFunc(frame.Lines, func(line Line) bool { return line.HitOK && line.Hit.SessionID == "b" })
 	if line < 0 || frame.MenuRect.Top != ctx.BodyOriginY+line || frame.MenuRect.Left != ctx.Width-menuButtonWidth+1 {
 		t.Errorf("menu at %+v, want beside row b on line %d", frame.MenuRect, line)
+	}
+}
+
+// A remote id is written host::id, so MCP read_session and the CLI reach
+// the row on its connection instead of looking on this machine.
+func TestCopyMenuWritesARemoteIDWithItsHost(t *testing.T) {
+	hosts := []Host{{Name: "box", State: HostOnline, Sessions: []Session{
+		{ID: "abc123", Name: "far"}, {ID: "t1", Name: "shell", IsShell: true},
+	}}}
+	ctx := KeyContext{ListKeys: keybind.DefaultList()}
+	for id, want := range map[string]string{"abc123": "box::abc123", "t1": "box::t1"} {
+		model := copyMenuModel(nil, hosts)
+		model.Focus(Selection{Kind: SessionRow, SessionID: id, Host: "box"})
+		model.Key(runes("y"), Frame{}, ctx)
+		if got := model.Key(runes("i"), Frame{}, ctx).Intent.Copy.Value; got != want {
+			t.Errorf("yi on remote %s = %q, want %q", id, got, want)
+		}
 	}
 }

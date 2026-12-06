@@ -44,7 +44,7 @@ Tell your agent what you want to review in Agent Manager. Your agent will set up
 | `K` / `J` (or `shift+↑` / `shift+↓`) | Reorder session or group among its visible siblings |
 | `m` | Move a session to a group, a terminal into a session, or a group under another group |
 | `r` | Rename session / edit tool; on a group, open the Edit Group card (name, path, worktree, base, env) |
-| `y` | Open the copy menu on the selected session, then one key copies a value to the system clipboard without attaching: `y` the newest reply (so `yy` copies it), `n` the name, `i` the session id the CLI and MCP tools take, `d` the directory, `b` the worktree branch and `c` the CLI's own conversation id. An entry the row has no value for is left out, and `esc` closes the menu |
+| `y` | Open the copy menu on the selected session, then one key copies a value to the system clipboard without attaching: `y` the newest reply (so `yy` copies it), `n` the name, `i` the session id the CLI and MCP tools take (`host::id` on a row from an [SSH connection](#ssh-connections)), `d` the directory the session is in now, `b` the worktree branch and `c` the CLI's own conversation id. An entry the row has no value for is left out, and `esc` closes the menu |
 | `x` | Kill the selected session, or every live session under a group: frees the RAM their agents hold, and the rows stay for `v` |
 | `X` | Kill every live session in view |
 | `v` | Revive a dead session, or every dead session under a group. A group asks first when more than one session under it is dead |

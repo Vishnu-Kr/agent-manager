@@ -75,7 +75,7 @@ func (m *Model) railSnapshot() uirail.Snapshot {
 			Name:           session.Name,
 			DisplayName:    m.displayName(session),
 			Tool:           session.Tool,
-			Cwd:            session.Cwd,
+			Cwd:            m.sessionDir(session),
 			Group:          session.Group,
 			Status:         session.Status,
 			Archived:       session.Archived,

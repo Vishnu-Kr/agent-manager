@@ -143,3 +143,17 @@ func TestRemoteLegendOffersMoveOnAnAgentOnly(t *testing.T) {
 		}
 	}
 }
+
+// y opens the copy menu on an archived session, so its footer names it; an
+// archived group has no copy menu.
+func TestArchivedFooterNamesCopyOnSessionsOnly(t *testing.T) {
+	model := rail.New(nil)
+	ctx := rail.LegendContext{ListKeys: keybind.DefaultList(), RowOK: true, Row: rail.Selection{Kind: rail.SessionRow, SessionID: "old"}}
+	if legend := model.RowLegendInView(ctx, true); !slices.Contains(legend.Pairs, [2]string{"y", "copy"}) {
+		t.Fatalf("archived session footer = %+v, want y copy", legend.Pairs)
+	}
+	ctx.Row = rail.Selection{Kind: rail.GroupRow, Group: "old"}
+	if legend := model.RowLegendInView(ctx, true); slices.Contains(legend.Pairs, [2]string{"y", "copy"}) {
+		t.Fatalf("archived group footer = %+v, want no copy", legend.Pairs)
+	}
+}
