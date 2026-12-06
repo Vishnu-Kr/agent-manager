@@ -240,7 +240,7 @@ func TestCatalogSessionRowsFollowCustomBindings(t *testing.T) {
 		return "", false
 	}
 	defaults := keybind.DefaultSession()
-	if desc, ok := rowFor(defaults, "ctrl+q"); !ok || desc != `back to the manager (ctrl+\ too)` {
+	if desc, ok := rowFor(defaults, "alt+left"); !ok || desc != `back to the manager (ctrl+q / ctrl+\ too)` {
 		t.Errorf("default detach row = %q, %v", desc, ok)
 	}
 	if _, ok := rowFor(defaults, "ctrl+r"); !ok {

@@ -165,7 +165,7 @@ editor = "alt+e"
 	if err != nil {
 		t.Fatalf("SessionTable: %v", err)
 	}
-	if got := filled.Binding(Detach).Label(); got != `ctrl+q / ctrl+\` {
+	if got := filled.Binding(Detach).Label(); got != `alt+left / ctrl+q / ctrl+\` {
 		t.Errorf("detach should take the default, got %q", got)
 	}
 	if got := filled.Binding(Review).Label(); got != "" {
@@ -206,7 +206,7 @@ func TestDefaultListAnswersToTodaysKeys(t *testing.T) {
 	list := DefaultList()
 	for key, want := range map[string]string{
 		"k": Up, "up": Up, "j": Down, "down": Down, "K": ReorderUp, "shift+up": ReorderUp,
-		"J": ReorderDown, "shift+down": ReorderDown, "enter": Open, "A": Attach,
+		"J": ReorderDown, "shift+down": ReorderDown, "enter": Open, "alt+right": Attach,
 		"right": StepIn, "left": StepOut, "n": NewSession, "T": Terminal, "g": NewGroup, "C": NewConnection, "f": Fork,
 		"space": Prompt, "ctrl+r": Review, ".": MarkIdle, "r": Rename, "m": Move, "o": Editor, "R": Restart,
 		"x": Kill, "X": KillAll, "v": Revive, "V": ReviveAll, "a": Archive, "u": Restore, "d": Delete,
@@ -339,7 +339,7 @@ func TestAWrittenKeyTakesItFromADefault(t *testing.T) {
 // every key detach holds is still refused, so there is always a way back
 // from a focused session.
 func TestYieldingCannotStrandTheUser(t *testing.T) {
-	file, err := decode(t, "[session]\nreview = \"ctrl+q\"\neditor = \"ctrl+\\\\\"\n")
+	file, err := decode(t, "[session]\nreview = \"ctrl+q\"\neditor = \"ctrl+\\\\\"\nsaved_prompt = \"alt+left\"\n")
 	if err != nil {
 		t.Fatalf("decode: %v", err)
 	}

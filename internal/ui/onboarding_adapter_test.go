@@ -157,11 +157,11 @@ func TestCancellingTheQuestionKeepsTheStep(t *testing.T) {
 func TestSessionsCardNamesTheArrowKeys(t *testing.T) {
 	m := setupModel(t)
 	m.prefs.arrowStep = true
-	if keys := m.setupKeys(); keys.Focus != "→" || keys.Back != "←" || keys.OtherFocus != "↵" || keys.OtherBack != "ctrl+q" {
+	if keys := m.setupKeys(); keys.Focus != "→" || keys.Back != "←" || keys.OtherFocus != "↵" || keys.OtherBack != "alt+←" {
 		t.Fatalf("with the pair on: %+v", keys)
 	}
 	m.prefs.arrowStep = false
-	if keys := m.setupKeys(); keys.Focus != "↵" || keys.Back != "ctrl+q" || keys.OtherFocus != "" || keys.OtherBack != "" {
+	if keys := m.setupKeys(); keys.Focus != "↵" || keys.Back != "alt+←" || keys.OtherFocus != "" || keys.OtherBack != "" {
 		t.Fatalf("with the pair off: %+v", keys)
 	}
 }

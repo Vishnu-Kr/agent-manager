@@ -219,7 +219,7 @@ func TestSwappedKeysRouteActions(t *testing.T) {
 		t.Fatalf("swap did not persist, chosen = %q, err = %v", chosen, err)
 	}
 	// Swapped: A focuses instead.
-	updated, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("A")})
+	updated, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyRight, Alt: true})
 	m.drainEffects(t)
 	*m = *updated.(*Model)
 	if !m.focused() {
@@ -1423,8 +1423,9 @@ func TestArrowStepSettingAttachBindsLeftInTheSession(t *testing.T) {
 	}
 }
 
-// Alt+Left is a word jump inside the prompt, so it stays the agent's.
-func TestFocusAltLeftStaysWithTheAgent(t *testing.T) {
+// Alt+Left is this fork's default way back, so it leaves focus even with
+// the caret mid-prompt.
+func TestFocusAltLeftGoesBack(t *testing.T) {
 	t.Parallel()
 	m := buildModel(t)
 	createSession(t, m, "altleft", t.TempDir(), "")
@@ -1441,8 +1442,8 @@ func TestFocusAltLeftStaysWithTheAgent(t *testing.T) {
 	updated, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyLeft, Alt: true})
 	m.drainEffects(t)
 	*m = *updated.(*Model)
-	if !m.focused() {
-		t.Fatalf("alt+left left focus, screen = %v", m.screenID())
+	if m.focused() {
+		t.Fatalf("alt+left kept focus, screen = %v", m.screenID())
 	}
 }
 

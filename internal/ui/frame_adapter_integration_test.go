@@ -348,7 +348,7 @@ func TestFullLayoutAStillAttaches(t *testing.T) {
 	m.selectSessionRow(t, "handover")
 	m.prefs.fullLayout = true
 
-	updated, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("A")})
+	updated, cmd := m.handleKey(tea.KeyMsg{Type: tea.KeyRight, Alt: true})
 	m.drainEffects(t)
 	*m = *updated.(*Model)
 	if m.focused() {

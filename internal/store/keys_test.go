@@ -120,7 +120,7 @@ func TestSetKeysStoresOnlyTheKeysThatMoved(t *testing.T) {
 }
 
 func TestOpenImportsOnlyTheKeysTheFileMoved(t *testing.T) {
-	st, _ := openBeside(t, "[keybindings.session]\ndetach = [\"ctrl+q\", \"ctrl+\\\\\"]\nreview = \"alt+r\"\n\n[keybindings.list]\nquit = \"q\"\n")
+	st, _ := openBeside(t, "[keybindings.session]\ndetach = [\"alt+left\", \"ctrl+q\", \"ctrl+\\\\\"]\nreview = \"alt+r\"\n\n[keybindings.list]\nquit = \"q\"\n")
 	if raw, err := st.Setting(keysSetting(keybind.ScopeSession)); err != nil || raw != `{"review":["alt+r"]}` {
 		t.Fatalf("stored session keys = %s, %v", raw, err)
 	}

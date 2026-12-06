@@ -30,6 +30,7 @@ func (k Key) String() string { return k.tea }
 var glyphs = map[string]string{
 	"enter": "↵", "up": "↑", "down": "↓", "left": "←", "right": "→",
 	"shift+up": "shift+↑", "shift+down": "shift+↓", "shift+left": "shift+←", "shift+right": "shift+→",
+	"alt+up": "alt+↑", "alt+down": "alt+↓", "alt+left": "alt+←", "alt+right": "alt+→",
 	"backspace": "⌫",
 }
 
@@ -115,11 +116,16 @@ func ctrlKey(spec, rest string) (Key, error) {
 	return Key{tea: "ctrl+" + rest, tmux: "C-" + rest}, nil
 }
 
-// altKey takes a letter or a digit. Punctuation is out because tmux reads
-// several of those marks as its own syntax when it parses the binding.
+// altKey takes a letter, a digit or an arrow. Punctuation is out because
+// tmux reads several of those marks as its own syntax when it parses the
+// binding.
 func altKey(spec, rest string) (Key, error) {
+	switch arrow := strings.ToLower(rest); arrow {
+	case "up", "down", "left", "right":
+		return Key{tea: "alt+" + arrow, tmux: "M-" + strings.ToUpper(arrow[:1]) + arrow[1:]}, nil
+	}
 	if len(rest) != 1 || !isLetterOrDigit(rest[0]) {
-		return Key{}, fmt.Errorf("%q: alt+ takes one letter or digit", spec)
+		return Key{}, fmt.Errorf("%q: alt+ takes one letter or digit, or an arrow", spec)
 	}
 	return Key{tea: "alt+" + rest, tmux: "M-" + rest}, nil
 }
@@ -283,7 +289,7 @@ const (
 )
 
 var sessionActions = []Action{
-	{Detach, "back to the manager", keys("ctrl+q", `ctrl+\`)},
+	{Detach, "back to the manager", keys("alt+left", "ctrl+q", `ctrl+\`)},
 	{Review, "open the session's diff", keys("ctrl+r")},
 	{Editor, "open its directory", keys("f3")},
 	{TmuxPrefix, "replaces your tmux prefix while attached", Binding{}},
@@ -295,7 +301,7 @@ var listActions = []Action{
 	{Up, "move the cursor up", keys("up", "k")},
 	{Down, "move the cursor down", keys("down", "j")},
 	{Open, "session: focus it (or attach); group: fold it", keys("enter")},
-	{Attach, "session: attach it (or focus)", keys("A")},
+	{Attach, "session: open it full screen", keys("alt+right")},
 	{StepIn, "step in: focus the session, open the group", keys("right")},
 	{StepOut, "step out: close the group", keys("left")},
 	{ReorderUp, "move the row up among its siblings", keys("shift+up", "K")},

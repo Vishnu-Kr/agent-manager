@@ -2471,7 +2471,7 @@ func TestKeyPickerBindsCapturedKeyAndSavesIt(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("saving should enqueue the save work")
 	}
-	if got := m.services.keys.Binding(keybind.Detach).Label(); got != `ctrl+q / ctrl+\` {
+	if got := m.services.keys.Binding(keybind.Detach).Label(); got != `alt+left / ctrl+q / ctrl+\` {
 		t.Fatalf("runtime detach changed before the save committed: %q", got)
 	}
 	if row := storedKeyRow(t, m, keybind.ScopeSession); row != "" {
@@ -2514,7 +2514,7 @@ func TestKeyPickerRefusesAKeyTheAgentNeeds(t *testing.T) {
 	if !strings.Contains(m.errBar.text, "plain key, which reaches the agent") {
 		t.Fatalf("err = %q, want the plain-key reason", m.errBar.text)
 	}
-	if got := m.settingsCard().State().Tables[0].Binding(keybind.Detach).Label(); got != `ctrl+q / ctrl+\` {
+	if got := m.settingsCard().State().Tables[0].Binding(keybind.Detach).Label(); got != `alt+left / ctrl+q / ctrl+\` {
 		t.Fatalf("detach should be untouched, got %q", got)
 	}
 }
@@ -2549,7 +2549,7 @@ func TestKeyPickerTurnsAnActionOffButKeepsAWayBack(t *testing.T) {
 	if !strings.Contains(m.errBar.text, "detach needs at least one key") {
 		t.Fatalf("err = %q, want the detach rule", m.errBar.text)
 	}
-	if got := m.settingsCard().State().Tables[0].Binding(keybind.Detach).Label(); got != `ctrl+q / ctrl+\` {
+	if got := m.settingsCard().State().Tables[0].Binding(keybind.Detach).Label(); got != `alt+left / ctrl+q / ctrl+\` {
 		t.Fatalf("detach should be untouched, got %q", got)
 	}
 
@@ -2591,7 +2591,7 @@ func TestKeyPickerResetsEveryActionToItsDefaultAfterAsking(t *testing.T) {
 		t.Fatal("r should ask before resetting")
 	}
 	ask := ansi.Strip(m.viewSettings())
-	for _, want := range []string{"Reset every key", "detach: ctrl+q / f9 back to ctrl+q / ctrl+\\", "review: off back to ctrl+r", "editor: f5 back to f3", "new_session: N back to n"} {
+	for _, want := range []string{"Reset every key", "detach: ctrl+q / f9 back to alt+left / ctrl+q / ctrl+\\", "review: off back to ctrl+r", "editor: f5 back to f3", "new_session: N back to n"} {
 		if !strings.Contains(ask, want) {
 			t.Fatalf("the question should say %q:\n%s", want, ask)
 		}
@@ -2642,7 +2642,7 @@ func TestKeyPickerEscapeCancelsCapture(t *testing.T) {
 	if !m.settingsCard().State().KeyPicker {
 		t.Fatal("cancelling a capture should stay in the picker")
 	}
-	if got := m.settingsCard().State().Tables[0].Binding(keybind.Detach).Label(); got != `ctrl+q / ctrl+\` {
+	if got := m.settingsCard().State().Tables[0].Binding(keybind.Detach).Label(); got != `alt+left / ctrl+q / ctrl+\` {
 		t.Fatalf("detach should be untouched, got %q", got)
 	}
 }
@@ -2665,7 +2665,7 @@ func TestKeyPickerLeavesTheStoreAloneWithoutAChange(t *testing.T) {
 func TestKeyPickerViewNamesTheKeysAndTheCapture(t *testing.T) {
 	m := keyPickerModel(t)
 	view := ansi.Strip(m.viewSettings())
-	for _, want := range []string{"detach", `ctrl+q / ctrl+\`, "back to the manager", "every other key reaches the agent"} {
+	for _, want := range []string{"detach", `alt+left / ctrl+q / ctrl+\`, "back to the manager", "every other key reaches the agent"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("picker view is missing %q:\n%s", want, view)
 		}
@@ -2941,7 +2941,7 @@ func TestKeySavePartialFailureCommitsListOnly(t *testing.T) {
 	if got := m.services.listKeys.Binding(keybind.NewSession).Label(); got != "N" {
 		t.Fatalf("runtime list new_session = %q, want N", got)
 	}
-	if got := m.services.keys.Binding(keybind.Detach).Label(); got != `ctrl+q / ctrl+\` {
+	if got := m.services.keys.Binding(keybind.Detach).Label(); got != `alt+left / ctrl+q / ctrl+\` {
 		t.Fatalf("runtime detach changed after a failed save: %q", got)
 	}
 	if m.errBar.text == "" {

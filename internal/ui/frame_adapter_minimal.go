@@ -28,6 +28,7 @@ func (m *Model) listHintPairs() [][2]string {
 		pairs = append(pairs, [2]string{open, "open"})
 	}
 	for _, key := range []struct{ action, label string }{
+		{keybind.Attach, "full screen"},
 		{keybind.NewSession, "new"},
 		{keybind.Prompt, "prompt"},
 		{keybind.Help, "keys"},
@@ -43,7 +44,10 @@ func (m *Model) listHintPairs() [][2]string {
 // keyboard, and the review key that stays with the manager.
 func (m *Model) focusHintPairs() [][2]string {
 	var pairs [][2]string
-	back := m.services.keys.Binding(keybind.Detach).Label()
+	var back string
+	if detach := m.services.keys.Binding(keybind.Detach).Keys(); len(detach) > 0 {
+		back = detach[0].Glyph()
+	}
 	if m.prefs.arrowStep {
 		arrow := presentation.NavigationLabel(m.prefs.glyphMode, "←")
 		if back == "" {
