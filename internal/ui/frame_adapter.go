@@ -173,11 +173,15 @@ func (m *Model) headerScope() string {
 // headerAgents is the fleet's process cost as shares of this machine,
 // empty when nothing is running. RAM shows both percent and absolute size.
 func (m *Model) headerAgents() string {
+	limits := m.headerClaudeLimits()
 	if m.workspace.agents.count == 0 {
-		return ""
+		return limits
+	}
+	if limits != "" {
+		limits += uitheme.SubtleStyle().Render("   ")
 	}
 	title := lipgloss.NewStyle().Foreground(uitheme.ColorBright()).Bold(true).Render("agents total usage:")
-	return title + " " +
+	return limits + title + " " +
 		uitheme.LabelStyle().Render("cpu ") + uitheme.ValueStyle().Render(fmt.Sprintf("%.0f%%", m.workspace.agents.cpu)) +
 		uitheme.SubtleStyle().Render(" · ") + uitheme.LabelStyle().Render("ram ") +
 		uitheme.ValueStyle().Render(fmt.Sprintf("%.0f%%", m.workspace.agents.ram)) +
@@ -460,7 +464,7 @@ func (m *Model) viewListFrame() string {
 	edge := make([]string, bodyHeight)
 	for i := range seam {
 		seam[i] = m.seamCell(i < len(railRows) && railRows[i].Rule)
-		tone := uitheme.PanelHex()
+		tone := m.panelHex()
 		if i < len(railRows) && railRows[i].Tone != "" {
 			tone = railRows[i].Tone
 		}
@@ -469,7 +473,7 @@ func (m *Model) viewListFrame() string {
 	frame = append(frame, m.railTopRow(leftWidth+1, m.layout.width))
 	frame = append(frame, uitheme.JoinColumns(
 		edge,
-		paintContent(railRows, railWidth, bodyHeight, uitheme.PanelHex()),
+		paintContent(railRows, railWidth, bodyHeight, m.panelHex()),
 		seam,
 		m.bleedColumn(bodyHeight),
 		paintContent(contentRows, bleedWidth, bodyHeight, uitheme.BackdropHex()),
@@ -501,14 +505,14 @@ func (m *Model) viewFullListFrame() string {
 	railRows := m.layout.displayedRail.Lines
 	edge := make([]string, bodyHeight)
 	for i := range edge {
-		tone := uitheme.PanelHex()
+		tone := m.panelHex()
 		if i < len(railRows) && railRows[i].Tone != "" {
 			tone = railRows[i].Tone
 		}
 		edge[i] = railEdgeCell(tone)
 	}
 	frame = append(frame, m.railTopRow(railWidth, m.layout.width))
-	frame = append(frame, uitheme.JoinColumns(edge, paintContent(railRows, railWidth, bodyHeight, uitheme.PanelHex()))...)
+	frame = append(frame, uitheme.JoinColumns(edge, paintContent(railRows, railWidth, bodyHeight, m.panelHex()))...)
 	frame = append(frame, m.boundedRuleRow(railWidth, m.layout.width, "▄"))
 	m.placeListFooter(footer, len(frame))
 	for _, line := range uitheme.SplitLines(footer.Text) {

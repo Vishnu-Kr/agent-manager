@@ -94,6 +94,7 @@ func (m *Model) railSnapshot() uirail.Snapshot {
 			AfterTurn:      session.AfterTurn,
 			AfterTurnGlyph: m.afterTurnGlyph(session.AfterTurn),
 			Pending:        uilifecycle.PendingWord(m.ledger.lifecycle.Pending[session.ID]),
+			Context:        m.claudeRowContext(session),
 		})
 	}
 	return snapshot

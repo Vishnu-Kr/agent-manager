@@ -10,11 +10,27 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
+// panelHex is the rail's fill: none on the terminal's own background, so a
+// translucent window shows through the sessions list as well.
+func (m *Model) panelHex() string {
+	if m.prefs.terminalBackground {
+		return uitheme.BackdropHex()
+	}
+	return uitheme.PanelHex()
+}
+
+// flatChrome draws the rail's edges as hairlines instead of blocks in the
+// panel's tone, which needs a painted panel to read: in Basic symbols, and
+// on the terminal's own background, where there is no panel fill.
+func (m *Model) flatChrome() bool {
+	return m.prefs.glyphMode.Effective() == presentation.GlyphModeBasic || m.prefs.terminalBackground
+}
+
 // railTopRow opens the body a third of a cell under the wordmark. Sextants,
 // not half blocks: no half block fits the corner over the half-width bleed
 // column at the height of the run beside it, so that cell always stepped.
 func (m *Model) railTopRow(paneWidth, width int) string {
-	if m.prefs.glyphMode.Effective() == presentation.GlyphModeBasic || paneWidth < 2 || paneWidth >= width {
+	if m.flatChrome() || paneWidth < 2 || paneWidth >= width {
 		return uitheme.Paint(uitheme.Hrule(width), width, uitheme.BackdropHex())
 	}
 	fill := lipgloss.NewStyle().Foreground(lipgloss.Color(uitheme.PanelHex()))
@@ -39,7 +55,7 @@ func (m *Model) railTopRow(paneWidth, width int) string {
 // half a cell wide, so it takes a quadrant instead of a half block and the
 // pane tone stops at the corner instead of jutting past it.
 func (m *Model) boundedRuleRow(paneWidth, width int, edge string) string {
-	if m.prefs.glyphMode.Effective() == presentation.GlyphModeBasic || paneWidth < 2 || paneWidth >= width {
+	if m.flatChrome() || paneWidth < 2 || paneWidth >= width {
 		return uitheme.Paint(uitheme.Hrule(width), width, uitheme.BackdropHex())
 	}
 	facing, corner := "▄", "▜"
@@ -59,6 +75,9 @@ func (m *Model) boundedRuleRow(paneWidth, width int, edge string) string {
 // margin beside it inherits the cell's background — the terminal's own —
 // so the pane's left edge lands exactly on the cell grid.
 func railEdgeCell(tone string) string {
+	if tone == "" {
+		return uitheme.Plain(" ", 1)
+	}
 	return uitheme.Plain(lipgloss.NewStyle().Foreground(uitheme.StyleColor(tone)).Render("█"), 1)
 }
 
@@ -85,7 +104,7 @@ func (m *Model) bleedColumn(height int) []string {
 func (m *Model) tracedBleedColumn(height, top, rows int) []string {
 	background := uitheme.PanelHex()
 	cell := uitheme.Paint(lipgloss.NewStyle().Foreground(uitheme.ColorBg()).Render("▐"), 1, background)
-	if m.prefs.glyphMode.Effective() == presentation.GlyphModeBasic {
+	if m.flatChrome() {
 		background = uitheme.BackdropHex()
 		cell = uitheme.Paint(lipgloss.NewStyle().Foreground(lipgloss.Color(uitheme.RuleHex())).Render("│"), 1, background)
 	}
@@ -116,7 +135,7 @@ func (m *Model) focusBottomRule(paneWidth, width int) string {
 	if tail < 1 || paneWidth < 2 {
 		return m.boundedRuleRow(paneWidth, width, "▄")
 	}
-	if m.prefs.glyphMode.Effective() == presentation.GlyphModeBasic {
+	if m.flatChrome() {
 		return uitheme.Paint(uitheme.Hrule(paneWidth), paneWidth, uitheme.BackdropHex()) +
 			uitheme.Paint(uitheme.FocusEdgeStyle().Render(m.chrome().BottomLeftGlyph+strings.Repeat("─", tail)), tail+1, uitheme.BackdropHex())
 	}
@@ -137,12 +156,12 @@ func (m *Model) seamCell(railRule bool) string {
 		if m.layout.split.Dragging {
 			color = uitheme.ColorAccent2()
 		}
-		return uitheme.Paint(lipgloss.NewStyle().Foreground(color).Render(m.chrome().ResizeGlyph), 1, uitheme.PanelHex())
+		return uitheme.Paint(lipgloss.NewStyle().Foreground(color).Render(m.chrome().ResizeGlyph), 1, m.panelHex())
 	}
 	if railRule {
-		return uitheme.Paint(uitheme.Hrule(1), 1, uitheme.PanelHex())
+		return uitheme.Paint(uitheme.Hrule(1), 1, m.panelHex())
 	}
-	return uitheme.Paint("", 1, uitheme.PanelHex())
+	return uitheme.Paint("", 1, m.panelHex())
 }
 
 // contentLine is one row of the content column: ours to paint, a seam that

@@ -121,6 +121,8 @@ func (m *Model) runSettingsResult(d *uisettings.State, result uisettings.Result)
 		m.prefs.glyphMode = d.GlyphMode
 	case result.Background:
 		m.prefs.terminalBackground = d.TerminalBackground
+		setTerminalBackground(d.TerminalBackground)
+		return m.syncPaneTheme()
 	case result.SaveHidden:
 		return m.captureHiddenSave(d)
 	case result.SaveKeys:
@@ -387,6 +389,7 @@ func (m *Model) mirrorFlag(key string, on bool) {
 		m.prefs.mouseDisabled = on
 	case uisettings.BackgroundSetting:
 		m.prefs.terminalBackground = on
+		terminalBackground.Store(on)
 	case uisettings.BaseFetchSetting:
 		m.prefs.baseFetchOff = !on
 	}

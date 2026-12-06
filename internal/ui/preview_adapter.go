@@ -359,9 +359,13 @@ func (m *Model) viewDetail(width int) string {
 	dir := func(room int) string {
 		return uitheme.MutedStyle().Render(presentation.TruncateTail(m.sessionDir(sess), room))
 	}
-	return uipreview.FitColumns(heads, []string{state}, width) + "\n" +
+	detail := uipreview.FitColumns(heads, []string{state}, width) + "\n" +
 		factRow("group", uipreview.PlainValue(group), started, width) + "\n" +
 		factRow("dir", dir, usage, width)
+	if value, cost, ok := m.claudeDetail(sess); ok {
+		detail += "\n" + factRow("claude", value, cost, width)
+	}
+	return detail
 }
 
 // viewGroupDetail heads the content column for a group: its name, how many

@@ -1662,6 +1662,8 @@ func TestQuickFooterFillsEveryBandCell(t *testing.T) {
 	for _, full := range []bool{false, true} {
 		for _, width := range []int{56, 120, 180} {
 			m := buildModel(t)
+			// The band's fill is the theme's; the terminal's own background leaves it unpainted.
+			m.prefs.terminalBackground = false
 			seedTwoGroups(t, m)
 			setRailCursor(m, 1)
 			m.prefs.fullLayout = full

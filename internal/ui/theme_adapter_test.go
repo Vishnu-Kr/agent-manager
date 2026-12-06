@@ -39,7 +39,7 @@ func TestAgentPaneTheme(t *testing.T) {
 	} {
 		want := uitheme.Palettes[uitheme.Index(tt.theme)]
 		applyTheme(want)
-		got := paneTheme()
+		got := paneTheme(false)
 		if got.Background != want.Bg {
 			t.Errorf("%s: pane background = %q, want %q", tt.theme, got.Background, want.Bg)
 		}
@@ -49,6 +49,20 @@ func TestAgentPaneTheme(t *testing.T) {
 		if got.ColorFgBg != tt.fgbg {
 			t.Errorf("%s: COLORFGBG = %q, want %q", tt.theme, got.ColorFgBg, tt.fgbg)
 		}
+	}
+}
+
+// With the terminal's own background the pane draws on tmux's defaults, so a
+// translucent terminal stays translucent behind the agent.
+func TestAgentPaneThemeOnTerminalBackground(t *testing.T) {
+	t.Cleanup(func() { applyTheme(uitheme.Palettes[0]) })
+	applyTheme(uitheme.Palettes[uitheme.Index("tokyo night")])
+	got := paneTheme(true)
+	if got.Background != "default" || got.Foreground != "default" {
+		t.Fatalf("terminal background pane theme = %+v, want tmux defaults", got)
+	}
+	if got.ColorFgBg != "15;0" {
+		t.Fatalf("COLORFGBG = %q, want the theme's dark hint", got.ColorFgBg)
 	}
 }
 
@@ -62,7 +76,7 @@ func TestAgentPaneThemeKeepsTheHostPalette(t *testing.T) {
 	SetHostPalette(host)
 	for _, name := range []string{"catppuccin latte", "tokyo night"} {
 		applyTheme(uitheme.Palettes[uitheme.Index(name)])
-		if got := paneTheme().Palette; !reflect.DeepEqual(got, host) {
+		if got := paneTheme(false).Palette; !reflect.DeepEqual(got, host) {
 			t.Errorf("%s: pane palette = %q, want the host's %q", name, got, host)
 		}
 	}
@@ -80,6 +94,7 @@ func TestThemeSwitchPushesPaneBackground(t *testing.T) {
 	}
 	t.Cleanup(func() { m.services.tmux.Kill("panebg") })
 	t.Cleanup(func() { tmuxCmd(t, "set-option", "-gu", "window-style").Run() })
+	m.prefs.terminalBackground = false
 
 	m.openSettings()
 	m.settingsCard().State().Field = uisettings.FieldTheme

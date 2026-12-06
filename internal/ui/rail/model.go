@@ -43,6 +43,9 @@ type Session struct {
 	// Pending is the action this manager has queued on the row, worded as
 	// it is happening ("archiving"), until the action completes.
 	Pending string
+	// Context is the agent's context-window reading ("ctx 42%"), empty
+	// when its CLI reports none.
+	Context string
 }
 
 // Snapshot is an immutable-by-convention inventory copied at the root

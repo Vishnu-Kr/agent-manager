@@ -122,11 +122,11 @@ func (m *Model) viewDiffFull() string {
 	m.placePainted(m.review.HeaderKeys(), 0, 0)
 	edge := make([]string, bodyHeight)
 	for i := range edge {
-		edge[i] = railEdgeCell(uitheme.PanelHex())
+		edge[i] = railEdgeCell(m.panelHex())
 	}
 	frame = append(frame, uitheme.JoinColumns(
 		edge,
-		uitheme.PaintRows(fileLines, fileWidth-1, bodyHeight, uitheme.PanelHex()),
+		uitheme.PaintRows(fileLines, fileWidth-1, bodyHeight, m.panelHex()),
 		m.vruleColumn(bodyHeight),
 		m.bleedColumn(bodyHeight),
 		uitheme.PaintRows(codeLines, codeWidth, bodyHeight, uitheme.BackdropHex()),

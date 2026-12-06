@@ -241,6 +241,7 @@ func newView(deps Dependencies, version string) (*Model, error) {
 	}
 	model.applyCachedSettingsPrefs()
 	model.prefs.terminalBackground = model.storedTerminalBackground()
+	terminalBackground.Store(model.prefs.terminalBackground)
 	glyph := uipersist.ReadKeys(uipersist.StoreWriter{Store: st}, []string{uisettings.GlyphModeSetting})[0]
 	if glyph.Err != nil {
 		model.reportErr("reading symbols setting: " + glyph.Err.Error())

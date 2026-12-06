@@ -3,6 +3,7 @@ package ui
 import (
 	"os"
 	"strconv"
+	"sync/atomic"
 
 	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/store"
@@ -26,13 +27,29 @@ func SetHostPalette(palette []string) { hostPalette = palette }
 // theme's own, the same colors the terminal is set to and the capture is
 // drawn over. Agents that auto-detect follow it, so a light theme hosts
 // light agents. The 16 standard colors stay the host's.
-func paneTheme() tmux.PaneTheme {
+func paneTheme(terminal bool) tmux.PaneTheme {
 	current := uitheme.Current()
 	fgbg := "15;0"
 	if current.LightBackdrop() {
 		fgbg = "0;15"
 	}
+	if terminal {
+		// tmux's "default" draws the pane on the host terminal's own colors,
+		// so a translucent window stays translucent behind the agent too.
+		return tmux.PaneTheme{Foreground: "default", Background: "default", ColorFgBg: fgbg, Palette: hostPalette}
+	}
 	return tmux.PaneTheme{Foreground: current.Text, Background: current.Bg, ColorFgBg: fgbg, Palette: hostPalette}
+}
+
+// terminalBackground mirrors the background row for SyncTerminalColors,
+// which main and the root both call outside any Model method.
+var terminalBackground atomic.Bool
+
+// setTerminalBackground records the background row and repaints the
+// terminal's own colors to match it.
+func setTerminalBackground(on bool) {
+	terminalBackground.Store(on)
+	SyncTerminalColors()
 }
 
 // applyTheme publishes the styles for a token set; a theme switch repaints
@@ -46,6 +63,11 @@ func applyTheme(t uitheme.Theme) { uitheme.Apply(t) }
 // look exact, and text an agent prints in the default color must read on
 // that background. Terminals without OSC 10 and 11 ignore them.
 func SyncTerminalColors() {
+	if terminalBackground.Load() {
+		// The terminal keeps its own colors, transparency included.
+		ResetTerminalColors()
+		return
+	}
 	emitToTerminal("\x1b]10;" + uitheme.Current().Text + "\x07\x1b]11;" + uitheme.Current().Bg + "\x07")
 }
 
@@ -75,7 +97,7 @@ func EnableTerminalPassthrough() {
 // published now, and the push to a running tmux server runs off the update
 // path.
 func (m *Model) syncPaneTheme() tea.Cmd {
-	m.services.tmux.PublishPaneTheme(paneTheme())
+	m.services.tmux.PublishPaneTheme(paneTheme(m.prefs.terminalBackground))
 	m.enqueueEffect(uitheme.PaneRequest{}, 0, false)
 	return m.nextEffectCmd()
 }

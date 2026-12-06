@@ -77,7 +77,7 @@ func TestKeysStepAndAskTheRoot(t *testing.T) {
 	}
 
 	s.Field = FieldBackground
-	if result := press(&s, ctx, "right"); !result.Background || !s.TerminalBackground || !s.Dirty {
+	if result := press(&s, ctx, "right"); !result.Background || s.TerminalBackground || !s.Dirty {
 		t.Fatalf("background step = %+v, terminal %v dirty %v", result, s.TerminalBackground, s.Dirty)
 	}
 	s.Field = FieldUpdate
@@ -92,7 +92,7 @@ func TestKeysStepAndAskTheRoot(t *testing.T) {
 		t.Fatalf("esc = %v, want Save", result.Exit)
 	}
 	changed := s.ChangedValues()
-	if len(changed) != 1 || changed[0].Key != BackgroundSetting || changed[0].Value != "terminal" {
+	if len(changed) != 1 || changed[0].Key != BackgroundSetting || changed[0].Value != "theme" {
 		t.Fatalf("changed values = %#v; want only the background key", changed)
 	}
 	if s.HiddenAtBaseline(s.HiddenList()) != true {

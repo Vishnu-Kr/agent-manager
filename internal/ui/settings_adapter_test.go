@@ -2210,11 +2210,11 @@ func TestClickOnASettingsRowMovesThenSteps(t *testing.T) {
 	x, y := paintedCell(t, m, "background")
 	m = leftClick(m, x, y)
 	d := m.settingsCard().State()
-	if d.Field != uisettings.FieldBackground || d.TerminalBackground {
+	if d.Field != uisettings.FieldBackground || !d.TerminalBackground {
 		t.Fatalf("first click should only focus the row, field %d background %v", d.Field, d.TerminalBackground)
 	}
 	m = leftClick(m, x, y)
-	if !m.settingsCard().State().TerminalBackground || !m.prefs.terminalBackground {
+	if m.settingsCard().State().TerminalBackground || m.prefs.terminalBackground {
 		t.Fatal("second click should step the row and preview it")
 	}
 	m = wheel(m, tea.MouseButtonWheelDown, x, y)

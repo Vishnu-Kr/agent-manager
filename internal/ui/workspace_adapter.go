@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/YoanWai/agent-manager/internal/claudestats"
 	"strings"
 	"time"
 
@@ -48,6 +49,9 @@ type workspace struct {
 	// capture is what takes the selected pane's preview.
 	capture uicapture.State
 	agents  agentStats
+	// claude is the last status-line readings of the Claude sessions and
+	// the plan limits, read by the poll.
+	claude claudestats.Snapshot
 	// queuedMessages is replaced whole on every refresh rather than merged,
 	// so a delivered message's badge clears itself.
 	queuedMessages map[string]int
@@ -108,6 +112,7 @@ func pollMessage(result execution.Result) tea.Msg {
 	return refreshMsg{sessions: s.Sessions, listedAt: s.ListedAt, groups: s.Groups, groupPaths: s.GroupPaths,
 		groupWorktrees: s.GroupWorktrees, groupBases: s.GroupBases, groupEnvs: s.GroupEnvs, envProfiles: s.EnvProfiles, envKeys: s.EnvKeys, archivedGroups: s.ArchivedGroups, snap: s.Snap, snapOK: s.SnapOK,
 		proc: s.Proc, procFor: s.ProcFor, preview: s.Preview, agents: agentStats{count: s.Agents.Count, cpu: s.Agents.CPU, ram: s.Agents.RAM, rss: s.Agents.RSS},
+		claude:         loadClaudeStats(s.Sessions),
 		queuedMessages: s.QueuedMessages, paneLines: s.PaneLines, panePrompts: s.PanePrompts, panes: s.Panes,
 		tmuxSocket: s.TmuxSocket, leadingManager: s.LeadingManager, focusID: s.FocusID, turnsEnded: s.TurnsEnded, followWarning: s.FollowWarning,
 		hookFailures: s.HookFailures, hooksConfigError: s.HooksConfigError, notifyNotCarried: s.NotifyNotCarried, notifyFailed: s.NotifyFailed}
@@ -164,6 +169,7 @@ type refreshMsg struct {
 	procFor        string
 	preview        string
 	agents         agentStats
+	claude         claudestats.Snapshot
 	queuedMessages map[string]int
 	paneLines      map[string]string
 	panePrompts    map[string]string
@@ -373,6 +379,7 @@ func (m *Model) routeRefreshMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 		m.workspace.leadingManager = msg.leadingManager
 		m.workspace.panes = msg.panes
 		m.workspace.agents = msg.agents
+		m.workspace.claude = msg.claude
 		m.workspace.queuedMessages = msg.queuedMessages
 		if m.workspace.paneLines == nil {
 			m.workspace.paneLines = map[string]string{}

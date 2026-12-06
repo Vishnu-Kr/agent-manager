@@ -485,6 +485,9 @@ func (r renderer) renderSession(row treeRow, selected bool, width int, pad, guid
 	}
 	meta := lipgloss.NewStyle().Foreground(r.palette.statusColor(state)).Render(presentation.EscapeControlsInline(label)) +
 		metaStyle.Render(" · "+presentation.EscapeControlsInline(session.Tool))
+	if session.Context != "" {
+		meta += metaStyle.Render(" · " + session.Context)
+	}
 	if session.AgentSessionID != "" && r.ctx.ComfortableRows {
 		meta += metaStyle.Render(" · " + session.AgentSessionID)
 	}

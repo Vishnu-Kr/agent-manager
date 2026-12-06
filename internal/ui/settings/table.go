@@ -78,7 +78,7 @@ var table = []Setting{
 	{Spec: Spec{Key: ThemeAutoSetting, Values: onOff, Default: "off", Row: "theme follows OS"}, Field: FieldThemeAuto,
 		Flag: func(s *State) *bool { return &s.ThemeAuto }, True: "on", False: "off"},
 	{Spec: Spec{Key: GlyphModeSetting, Values: []string{string(presentation.GlyphModeBasic), string(presentation.GlyphModeAdvanced)}, Default: string(presentation.DefaultGlyphMode), Row: "symbols"}, Field: FieldGlyphs},
-	{Spec: Spec{Key: BackgroundSetting, Values: []string{"theme", "terminal"}, Default: "theme", Row: "background"}, Field: FieldBackground,
+	{Spec: Spec{Key: BackgroundSetting, Values: []string{"theme", "terminal"}, Default: "terminal", Row: "background"}, Field: FieldBackground,
 		Flag: func(s *State) *bool { return &s.TerminalBackground }, True: "terminal", False: "theme"},
 	{Spec: Spec{Key: ListDensitySetting, Values: []string{"compact", "comfortable"}, Default: "compact", Row: "list density"}, Field: FieldDensity,
 		Flag: func(s *State) *bool { return &s.ComfortableRows }, True: "comfortable", False: "compact"},

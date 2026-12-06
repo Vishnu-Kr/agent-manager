@@ -89,6 +89,9 @@ func TestViewPaintsEveryCellWithTheThemeColors(t *testing.T) {
 
 func TestSyncTerminalColorsSetsTextAndBackground(t *testing.T) {
 	usePaper(t)
+	previousBackground := terminalBackground.Load()
+	terminalBackground.Store(false)
+	t.Cleanup(func() { terminalBackground.Store(previousBackground) })
 	var sink strings.Builder
 	previous := termseq.Out
 	termseq.Out = &sink
@@ -102,6 +105,24 @@ func TestSyncTerminalColorsSetsTextAndBackground(t *testing.T) {
 	ResetTerminalColors()
 	if got, want := sink.String(), "\x1b]110\x07\x1b]111\x07"; got != want {
 		t.Fatalf("reset wrote %q, want %q", got, want)
+	}
+}
+
+// On the terminal's own background the sync hands the colors back instead of
+// painting them, so transparency and the profile's colors survive.
+func TestSyncTerminalColorsKeepsTheTerminalsOwn(t *testing.T) {
+	usePaper(t)
+	previousBackground := terminalBackground.Load()
+	terminalBackground.Store(true)
+	t.Cleanup(func() { terminalBackground.Store(previousBackground) })
+	var sink strings.Builder
+	previous := termseq.Out
+	termseq.Out = &sink
+	t.Cleanup(func() { termseq.Out = previous })
+
+	SyncTerminalColors()
+	if got, want := sink.String(), "\x1b]110\x07\x1b]111\x07"; got != want {
+		t.Fatalf("sync wrote %q, want the reset %q", got, want)
 	}
 }
 
@@ -144,34 +165,37 @@ func TestColorlessTerminalLeavesTheFrameAsDrawn(t *testing.T) {
 
 func TestBackgroundSettingAppliesLiveAndPersists(t *testing.T) {
 	m := buildModel(t)
+	if !m.prefs.terminalBackground {
+		t.Fatal("a fresh store should keep the terminal's own background")
+	}
 	m.openSettings()
 	for m.settingsCard().State().Field != uisettings.FieldBackground {
 		m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyDown})
 	}
-	if row := settingsRow(t, m, "background"); !strings.Contains(row, "theme") {
-		t.Fatalf("background should default to the theme's: %q", row)
+	if row := settingsRow(t, m, "background"); !strings.Contains(row, "terminal") {
+		t.Fatalf("background should default to the terminal's: %q", row)
 	}
 
-	m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyRight})
-	if row := settingsRow(t, m, "background"); !strings.Contains(row, "terminal") {
-		t.Fatalf("stepped background row = %q, want terminal", row)
+	m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyLeft})
+	if row := settingsRow(t, m, "background"); !strings.Contains(row, "theme") {
+		t.Fatalf("stepped background row = %q, want theme", row)
 	}
-	if !m.prefs.terminalBackground {
-		t.Fatal("the terminal background should apply while the picker is open")
+	if m.prefs.terminalBackground {
+		t.Fatal("the theme background should apply while the picker is open")
 	}
 	m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
 	m.drainEffects(t)
-	if !m.storedTerminalBackground() {
-		t.Fatal("terminal background not persisted")
+	if m.storedTerminalBackground() {
+		t.Fatal("theme background not persisted")
 	}
 
 	m.openSettings()
 	m.settingsCard().State().Field = uisettings.FieldBackground
-	m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyLeft})
+	m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyRight})
 	m.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
 	m.drainEffects(t)
-	if m.prefs.terminalBackground || m.storedTerminalBackground() {
-		t.Fatal("stepping back should return to the theme's background")
+	if !m.prefs.terminalBackground || !m.storedTerminalBackground() {
+		t.Fatal("stepping back should return to the terminal's background")
 	}
 }
 

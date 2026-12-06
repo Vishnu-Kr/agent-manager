@@ -34,10 +34,10 @@ func TestClickMovesThenRunsTheRow(t *testing.T) {
 	ctx, view := testContext(), viewContext()
 	s := openState(ctx)
 	s.Field = FieldTool
-	if result := clickText(t, &s, ctx, view, "background"); result.Background || s.Field != FieldBackground || s.TerminalBackground {
+	if result := clickText(t, &s, ctx, view, "background"); result.Background || s.Field != FieldBackground || !s.TerminalBackground {
 		t.Fatalf("first click = %+v, field %d, background %v", result, s.Field, s.TerminalBackground)
 	}
-	if result := clickText(t, &s, ctx, view, "background"); !result.Background || !s.TerminalBackground {
+	if result := clickText(t, &s, ctx, view, "background"); !result.Background || s.TerminalBackground {
 		t.Fatalf("second click on a value row should step it, got %+v", result)
 	}
 	for label, exit := range map[string]Exit{"report a bug": ReportBug, "suggest a change": OpenFeatureRequest} {
